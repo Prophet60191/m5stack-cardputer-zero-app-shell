@@ -1,0 +1,71 @@
+# Cardputer Zero App Shell
+
+A small first app for the **M5Stack Cardputer Zero (Linux)**. Start, Settings
+and About demonstrate the shared home menu, keyboard navigation and theme
+switching. There is no network feature, radio, service or timer dependency.
+
+**[Read the Cardputer Zero App Guide](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/)**.
+It is the source of truth for the shell, the build process and troubleshooting.
+The carousel is an optional design preference, not an M5Stack requirement.
+
+## Quick start
+
+**1. Get the repo.** Copy its HTTPS URL from GitHub's **Code** button. Replace
+the example URL below with that URL or your fork's URL:
+
+```sh
+git clone HTTPS_URL_FROM_GITHUB app-shell
+cd app-shell
+```
+
+To update a clone later, with your work committed: `git pull --ff-only`.
+
+**2. Try the simulator.** On Apple Silicon with Homebrew:
+
+```sh
+brew install cmake ninja sdl2 fmt freetype libpng jpeg-turbo
+cmake --preset darwin-arm64 -DCMAKE_PREFIX_PATH="$(brew --prefix)"
+cmake --build build/darwin-arm64 --config Debug
+ctest --test-dir build/darwin-arm64 -C Debug --output-on-failure
+./build/darwin-arm64/Debug/cp0-app-shell
+```
+
+Press Left/Right or Z/C to choose a menu, Enter to open it, and Esc to return.
+The guide's [building and packaging chapter](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/docs/06-building-and-packaging.html)
+covers the other desktop paths and device prerequisites.
+
+**3. Build the arm64 package.** On a Debian 13 arm64 build system with the
+guide's prerequisites (CMake 3.31+, Ninja, C/C++ compiler, FreeType, PNG, JPEG,
+zlib and fmt development packages):
+
+```sh
+cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DUSE_DESKTOP=OFF -DAPP_USE_DRM=OFF -DCM0_SDK_ROOT=/ -DCM0_ALLOW_FETCH_DEPS=OFF
+cmake --build build/native
+ctest --test-dir build/native --output-on-failure
+cpack --config build/native/CPackConfig.cmake
+```
+
+**4. Install on Cardputer Zero.** Copy
+`dist/cp0-app-shell_0.1.0_rev1_arm64.deb` to the handheld. From a terminal
+there, in the directory holding the file:
+
+```sh
+sudo apt install ./cp0-app-shell_0.1.0_rev1_arm64.deb
+```
+
+Open **App Shell** from the launcher. To remove the sample:
+`sudo apt remove cp0-app-shell`. See the [first-device walkthrough](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/docs/first-device-app.html)
+for transfer, verification and rollback.
+
+## Make it yours
+
+Start with `src/app/starter_ui.h` for the menu labels and example page.
+Set your own package ID and name in `app-identity.cmake` before shipping or
+installing alongside the sample. Reconfigure in a fresh build directory.
+For the explanation and design choices, use the guide rather than this README.
+
+Based on the [official M5Stack Template at 477fa6d](https://github.com/CardputerZero/Template/tree/477fa6d217b683e3084c361a757f03dc8ca9f753).
+Uses the guide's [shared home menu](https://github.com/Prophet60191/m5stack-cardputer-zero-app-guide/tree/0d2cba392da2a7d79491fc93d10ae284f63c24f6/examples/ui-patterns/carousel-position)
+and LVGL 9.5.0. See [LICENSE](LICENSE), [shared menu license](src/shared/LICENSE),
+and [font notices](assets/fonts/LICENSE.txt). Not a Store submission.
