@@ -5,6 +5,7 @@
  */
 
 #include "desktop_simulator_frame.h"
+#include <string_view>
 
 #if USE_DESKTOP
 
@@ -315,6 +316,15 @@ void DesktopSimulatorFrame::encoder_read_cb(lv_indev_t* indev, lv_indev_data_t* 
     data->enc_diff = frame->encoder_diff_;
     data->state = frame->encoder_pressed_ ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     frame->encoder_diff_ = 0;
+}
+
+void DesktopSimulatorFrame::show_watch_status(const char* status) {
+    if (!window_) return;
+    const std::string_view state(status);
+    const char* title = STARTER_DISPLAY_NAME " Preview";
+    if (state == "reopen") title = STARTER_DISPLAY_NAME " Preview (reopen to apply changes)";
+    else if (state == "error") title = STARTER_DISPLAY_NAME " Preview (build failed)";
+    SDL_SetWindowTitle(window_, title);
 }
 
 bool DesktopSimulatorFrame::process_events() {

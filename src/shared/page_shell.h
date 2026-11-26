@@ -2,6 +2,7 @@
 #pragma once
 
 #include "home_menu.h"
+#include "row_focus_style.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -12,7 +13,8 @@ namespace cp0_ui {
 
 struct PageTheme {
     HomeMenuPalette home;
-    uint32_t selected_fill, error_text;
+    uint32_t selected_fill, selected_accent, error_text;
+    int selected_radius, stripe_width;
     const lv_font_t *small, *body, *title;
 };
 
@@ -20,8 +22,10 @@ inline PageTheme theme_for(bool dark) {
     return {
         dark ? HomeMenuPalette{0x121214,0x111111,0xEDEBE7,0xFFAF32,0xA6A8AF,0x33353B}
              : HomeMenuPalette{0xFFFFFF,0xF7F7F8,0x1F2225,0x9B6008,0x555A5F,0xDEDFE3},
-        dark ? 0x252428u : 0xF1F1F2u,
+        dark ? row_focus::dark_fill : row_focus::light_fill,
+        dark ? row_focus::dark_accent : row_focus::light_accent,
         dark ? 0xFF9B93u : 0x9D2727u,
+        row_focus::radius, row_focus::stripe_width,
         &lv_font_montserrat_10, &lv_font_montserrat_12, &lv_font_montserrat_16
     };
 }
@@ -141,9 +145,9 @@ public:
             row.panel = panel(list.window_);
             lv_obj_set_pos(row.panel, 8, 5 + static_cast<int>(i) * list.row_step());
             lv_obj_set_size(row.panel, width, list.row_height());
-            lv_obj_set_style_radius(row.panel, 6, 0);
+
             row.stripe = panel(row.panel);
-            lv_obj_set_size(row.stripe, 3, list.row_height());
+            lv_obj_set_height(row.stripe, list.row_height());
             lv_obj_set_pos(row.stripe, 0, 0);
             lv_obj_set_style_radius(row.stripe, 1, 0);
             row.name = text(row.panel, "", &lv_font_montserrat_14, theme.home.text, explain ? 252 : 148, 18);
@@ -253,13 +257,15 @@ private:
                 } else lv_obj_add_flag(row.helper, LV_OBJ_FLAG_HIDDEN);
             }
             const bool focused = index == selected_;
+            lv_obj_set_style_radius(row.panel, theme_.selected_radius, LV_PART_MAIN);
+            lv_obj_set_width(row.stripe, theme_.stripe_width);
             fill(row.panel, theme_.selected_fill, focused ? LV_OPA_COVER : LV_OPA_TRANSP);
             lv_obj_set_style_text_color(row.name, lv_color_hex(theme_.home.text), 0);
             lv_label_set_text(row.name, item.title.c_str());
             lv_label_set_text(row.secondary, item.secondary.c_str());
             if (explanation()) lv_obj_set_style_text_font(row.secondary, theme_.small, 0);
             lv_obj_set_style_text_color(row.secondary, lv_color_hex(explanation() ? theme_.home.muted : theme_.home.text), 0);
-            fill(row.stripe, accent);
+            fill(row.stripe, theme_.selected_accent);
             if (focused) lv_obj_remove_flag(row.stripe, LV_OBJ_FLAG_HIDDEN);
             else lv_obj_add_flag(row.stripe, LV_OBJ_FLAG_HIDDEN);
             const bool arrow = explanation() && item.opens;

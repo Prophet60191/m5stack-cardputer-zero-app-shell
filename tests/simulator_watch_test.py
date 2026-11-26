@@ -20,17 +20,19 @@ class WatchTests(unittest.TestCase):
             module.write_text("candidate", encoding="utf-8")
             if modules:
                 (build_dir / "simulator-layout-Debug.txt").write_text(str(module), encoding="utf-8")
-            sources = {watcher.LIVE_LAYOUT: 0, watcher.ROOT / "src/app/app.cpp": 0}
+            sources = {watcher.LIVE_LAYOUT: 0, watcher.LIVE_STYLE: 0, watcher.ROOT / "src/app/app.cpp": 0}
             process = Mock()
             process.poll.return_value = None
             request = None
+            status_path = None
             messages = []
             builds = 0
             operation = iter(operations)
 
-            def launch(manifest, request_file, checkpoint):
-                nonlocal request
+            def launch(manifest, request_file, checkpoint, status):
+                nonlocal request, status_path
                 request = request_file
+                status_path = status
                 return process, None
 
             def edit(_):
@@ -39,6 +41,8 @@ class WatchTests(unittest.TestCase):
                     process.poll.return_value = exit_code
                 elif action == "host":
                     sources[watcher.ROOT / "src/app/app.cpp"] += 1
+                elif action == "style":
+                    sources[watcher.LIVE_STYLE] += 1
                 else:
                     sources[watcher.LIVE_LAYOUT] += 1
 
@@ -51,7 +55,12 @@ class WatchTests(unittest.TestCase):
 
             def report(message):
                 messages.append(message)
+                if message.startswith(("Host changed.", "Build ready.")):
+                    self.assertEqual(status_path.read_text().strip(), "reopen")
+                if "last good preview stays open" in message:
+                    self.assertEqual(status_path.read_text().strip(), "error")
                 if message.startswith("Layout change sent"):
+                    self.assertEqual(status_path.read_text().strip(), "current")
                     self.assertIsNone(process.poll())
                     self.assertEqual(Path(request.read_text().strip()).read_text(), "candidate")
                     process.terminate.assert_not_called()
@@ -69,6 +78,11 @@ class WatchTests(unittest.TestCase):
         code, messages = self.exercise(["bad", "fix"])
         self.assertEqual(code, 0)
         self.assertTrue(any("last good preview stays open" in m for m in messages))
+        self.assertEqual(sum(m.startswith("Layout change sent") for m in messages), 1)
+
+    def test_row_style_hot_reloads_in_existing_preview(self):
+        code, messages = self.exercise(["style"])
+        self.assertEqual(code, 0)
         self.assertEqual(sum(m.startswith("Layout change sent") for m in messages), 1)
 
     def test_host_changes_never_restart_window_or_hot_load_stale_abi(self):

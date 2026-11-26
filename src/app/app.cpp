@@ -23,6 +23,7 @@
 #if USE_DESKTOP
 #include "desktop_simulator_frame.h"
 #include "../preview/session_checkpoint.h"
+#include <fstream>
 #endif
 #ifdef CP0_LIVE_LAYOUT
 #include "../preview/live_layout.h"
@@ -200,6 +201,8 @@ int Application::run() {
 #if USE_DESKTOP
     starter::SessionCheckpoint checkpoint(starter_ui);
     auto checkpoint_tick = lv_tick_get();
+    const char* preview_status_file = std::getenv("CP0_PREVIEW_STATUS");
+    std::string preview_status;
 #endif
 #ifdef CP0_LIVE_LAYOUT
     live_layout.emplace(starter_ui);
@@ -231,6 +234,13 @@ int Application::run() {
         if (tick - checkpoint_tick >= 250) {
             checkpoint.save_if_changed();
             checkpoint_tick = tick;
+            if (preview_status_file) {
+                std::string state;
+                if (std::getline(std::ifstream(preview_status_file), state) && state != preview_status) {
+                    simulator_frame.show_watch_status(state.c_str());
+                    preview_status = std::move(state);
+                }
+            }
         }
 #endif
         lv_delay_ms(5);

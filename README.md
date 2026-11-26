@@ -29,9 +29,11 @@ python3 tools/watch_simulator.py build/darwin-arm64
 ```
 
 This command requires Python 3.8+. On macOS and Linux, saving
-`src/app/starter_ui_layout.h` refreshes the same simulator window without
-resetting the screen or draft. Other changes build in the background and
-wait for you to close the preview and rerun the command. On Windows, close
+`src/app/starter_ui_layout.h` or the shared values in
+`src/shared/row_focus_style.h` refreshes the same simulator window without
+resetting the screen or draft. Other changes build in the background. When
+the title says **reopen to apply changes**, close the preview and rerun the
+command. **Build failed** means the last working preview is still open. On Windows, close
 and rerun the command for all changes. If the preview closes or exits,
 watch mode stops instead of opening a replacement window. The next time you
 deliberately start it, it restores your last local checkpoint (page, selection,

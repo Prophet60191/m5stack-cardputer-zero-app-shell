@@ -39,6 +39,7 @@ public:
 
     lv_display_t* display() const;
     bool process_events();
+    void show_watch_status(const char* status);
     void bind_dark_mode(lv_subject_t* dark_mode_subject);
 
 private:
