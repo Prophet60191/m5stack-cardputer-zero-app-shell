@@ -18,7 +18,8 @@ void Ui::save_preview(std::ostream& out) const {
     for (const auto& field : form_.saved()) out << std::quoted(field) << '\n';
     for (const auto& field : form_.draft()) out << std::quoted(field) << '\n';
     out << (editor_ ? lv_textarea_get_cursor_pos(editor_) : draft_cursor_) << ' '
-        << std::quoted(editor_ ? lv_textarea_get_text(editor_) : field_buffer_.c_str()) << '\n';
+        << std::quoted(editor_ ? lv_textarea_get_text(editor_) : field_buffer_.c_str()) << '\n'
+        << about_first_ << '\n';
 }
 
 bool Ui::restore_preview(std::istream& in) {
@@ -36,8 +37,13 @@ bool Ui::restore_preview(std::istream& in) {
     for (auto& value : stored) if (!(in >> std::quoted(value)) || value.size() > 128) return false;
     for (auto& value : draft) if (!(in >> std::quoted(value)) || value.size() > 128) return false;
     if (!(in >> caret >> std::quoted(buffer)) || buffer.size() > 128) return false;
+    // Older checkpoints ended after the editor text. Keep them readable.
+    std::size_t about_first = navigation.page() == Page::About ? first : 0;
+    in >> std::ws;
+    if (!in.eof() && !(in >> about_first)) return false;
     nav_ = navigation;
     about_index_ = about;
+    about_first_ = about_first;
     settings_index_ = settings;
     form_index_ = field;
     discard_index_ = discard;

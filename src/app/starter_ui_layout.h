@@ -31,7 +31,10 @@ inline constexpr const char* about_details[] = {
     "The carousel is a reusable example, not a requirement.",
     "The same key can be a shortcut or a character, depending on the page.",
     "Shared colors and font roles keep every page readable in both themes.",
-    "This list wraps and keeps the selected row visible. Its position indicator appears only when there are more rows than can fit on the screen.",
+    "Only the reading area moves on this page. The title and Back hint stay visible.\n\n"
+    "Use Up and Down to read more. The marker on the right shows where you are. Short detail pages do not show a marker.\n\n"
+    "In a list, the selected row stays visible as you move. Esc returns to the selected row and the same part of that list.\n\n"
+    "This page is read-only. Press Esc when you are finished.",
     "Give your app its own ID so you can install it alongside this shell.",
     "Read the App Guide for setup, design choices and troubleshooting."
 };
@@ -64,6 +67,7 @@ void Ui::label(lv_obj_t* parent, const char* text, int y, const lv_font_t* font,
 void Ui::render_layout() {
     home_ = {};
     about_list_ = {};
+    detail_ = {};
     settings_list_ = {};
     form_list_ = {};
     discard_list_ = {};
@@ -123,11 +127,12 @@ void Ui::render_layout() {
     case Page::About: {
         const auto frame = cp0_ui::PageFrame::create(root_, theme, "About", "Enter  open    Esc  back");
         about_list_ = cp0_ui::ScrollList::create(frame.body, theme, cp0_ui::RowStyle::Explanation, about_items, sizeof(about_items)/sizeof(*about_items));
-        about_list_.select(about_index_);
+        about_list_.restore_window(about_index_, about_first_);
         return;
     }
     case Page::AboutDetail:
-        title=about_labels[about_index_]; body=about_details[about_index_]; break;
+        detail_ = cp0_ui::DetailPage::create(root_, theme, about_labels[about_index_], about_details[about_index_]);
+        return;
     case Page::Help:
         title="Keyboard help"; body="Home: Z / C or Left / Right, then Enter\nLists: F / X or Up / Down\nFn+H: help   Esc: back\nHold Esc on home to quit."; break;
     case Page::EditLabel: {

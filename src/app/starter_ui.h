@@ -2,6 +2,7 @@
 #pragma once
 #include "starter_navigation.h"
 #include "../shared/page_shell.h"
+#include "../shared/detail_page.h"
 #include "../shared/form_draft.h"
 #include "base_viewmodel.h"
 #include "device_status.h"
@@ -77,7 +78,8 @@ private:
     Navigation nav_;
     cp0_ui::HomeMenu home_;
     cp0_ui::ScrollList about_list_, settings_list_, form_list_, discard_list_;
-    std::size_t about_index_ = 0, settings_index_ = 0;
+    cp0_ui::DetailPage detail_;
+    std::size_t about_index_ = 0, about_first_ = 0, settings_index_ = 0;
     lv_obj_t* root_{};
     lv_timer_t* battery_timer_{};
     int battery_ = -1;
@@ -176,8 +178,12 @@ private:
         } else if (page == Page::About) {
             if (k == LV_KEY_UP || k == 'f' || k == 'F') about_list_.move(-1);
             else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') about_list_.move(1);
-            else if (select) { nav_.show_about_detail(); render(); return true; }
             about_index_ = about_list_.selected();
+            about_first_ = about_list_.first_visible();
+            if (select) { nav_.show_about_detail(); render(); return true; }
+        } else if (page == Page::AboutDetail) {
+            if (k == LV_KEY_UP || k == 'f' || k == 'F') detail_.scroll_step(-1);
+            else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') detail_.scroll_step(1);
         } else if (page == Page::Start) {
             if (k == LV_KEY_UP || k == 'f' || k == 'F') form_list_.move(-1);
             else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') form_list_.move(1);

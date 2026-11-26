@@ -126,6 +126,51 @@ int main() {
         std::stringstream bad("CP0_PREVIEW_1\n99 0 0 0 0 0 0 0 0 0 0\n");
         expect(!ui.restore_preview(bad), "invalid checkpoint is not applied");
         expect(title() == "Example form (saved for this run)", "bad checkpoint leaves UI alone");
+
+        press(LV_KEY_ESC);
+        press(LV_KEY_LEFT);
+        press(LV_KEY_ENTER); // About.
+        expect(title() == "About", "About menu opens");
+        press(LV_KEY_ENTER); // Platform is short.
+        auto* body = child(root, 1);
+        lv_obj_update_layout(root);
+        lv_area_t horizontal{}, vertical{};
+        lv_obj_get_scrollbar_area(body, &horizontal, &vertical);
+        expect(lv_area_get_size(&vertical) <= 0, "short detail has no scroll indicator");
+        press(LV_KEY_DOWN);
+        expect(lv_obj_get_scroll_y(body) == 0, "short detail does not scroll");
+        press(LV_KEY_ESC);
+        for (int i = 0; i < 6; ++i) press(LV_KEY_DOWN);
+        press(LV_KEY_UP);
+        press(LV_KEY_UP); // Scrolling selected in the first visible slot.
+        expect(first_label() == "Scrolling", "fixture About viewport");
+        press(LV_KEY_ENTER);
+        expect(title() == "Scrolling", "opens selected detail");
+        body = child(root, 1);
+        auto* header = child(root, 0);
+        auto* footer = child(root, 2);
+        lv_obj_update_layout(root);
+        lv_obj_get_scrollbar_area(body, &horizontal, &vertical);
+        expect(lv_area_get_size(&vertical) > 0, "overflow detail shows a scroll indicator");
+        press(LV_KEY_DOWN);
+        expect(lv_obj_get_scroll_y(body) > 0, "Down moves the text");
+        const auto scroll = lv_obj_get_scroll_y(body);
+        lv_obj_update_layout(root);
+        expect(lv_obj_get_y(header) == 0 && lv_obj_get_y(footer) == 147, "header and Back stay fixed");
+
+        std::stringstream detail_checkpoint;
+        ui.save_preview(detail_checkpoint);
+        press(LV_KEY_ESC);
+        expect(title() == "About" && first_label() == "Scrolling", "Back restores About viewport");
+        expect(ui.restore_preview(detail_checkpoint), "restore detail checkpoint");
+        expect(title() == "Scrolling" && lv_obj_get_scroll_y(child(root, 1)) == scroll,
+               "reading position recovered after reopen");
+        press(LV_KEY_UP);
+        expect(lv_obj_get_scroll_y(child(root, 1)) < scroll, "Up scrolls back");
+        press(LV_KEY_ESC);
+        expect(title() == "About" && first_label() == "Scrolling", "restored detail keeps About viewport");
+        press(LV_KEY_ENTER);
+        expect(title() == "Scrolling", "Back preserves selected About row");
     }
     lv_group_delete(group);
     lv_display_delete(display);
