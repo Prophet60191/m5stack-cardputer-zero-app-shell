@@ -91,6 +91,22 @@ shipping or installing alongside the sample. Reconfigure in a fresh build
 directory. Your package filename then uses your new ID.
 For the explanation and design choices, use the guide rather than this README.
 
+## Share feedback
+
+If you use the App Shell, I'd like to hear how it went. Please
+[open a GitHub issue](https://github.com/Prophet60191/m5stack-cardputer-zero-app-shell/issues/new)
+and tell me:
+
+- What worked well?
+- What didn't work, or where did you get stuck?
+- What would make the shell or guide easier to use?
+
+If something broke, include your operating system, whether you were using
+the simulator or the Cardputer Zero, and the steps you took. A few sentences
+are plenty. Thanks for trying it!
+
+## Credits
+
 Based on the [official M5Stack Template at 477fa6d](https://github.com/CardputerZero/Template/tree/477fa6d217b683e3084c361a757f03dc8ca9f753).
 Uses the guide's [shared home menu](https://github.com/Prophet60191/m5stack-cardputer-zero-app-guide/tree/0d2cba392da2a7d79491fc93d10ae284f63c24f6/examples/ui-patterns/carousel-position)
 and LVGL 9.5.0. See [LICENSE](LICENSE), [keyboard attribution](NOTICE.keyboard.md),
