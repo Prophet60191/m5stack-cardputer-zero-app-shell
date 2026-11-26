@@ -11,11 +11,10 @@ The carousel is an optional design preference, not an M5Stack requirement.
 
 ## Quick start
 
-**1. Get the repo.** Use the HTTPS clone URL from GitHub’s **Code** button
-on this repo or your fork:
+**1. Get the repo.** Clone the starter below, or use your fork’s HTTPS URL:
 
 ```sh
-git clone "PASTE_THE_COPIED_URL_HERE" app-shell
+git clone https://github.com/Prophet60191/m5stack-cardputer-zero-app-shell.git app-shell
 cd app-shell
 ```
 
