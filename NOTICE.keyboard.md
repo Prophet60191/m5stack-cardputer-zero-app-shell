@@ -17,4 +17,5 @@ unmodified fixture hash and provenance. The official map was already correct.
 
 The optional editor, Template integration and additional focus/navigation/poll
 regressions are MIT licensed. LVGL and other linked dependencies retain their
-own notices. The example accepts only synthetic/local text and does not persist it.
+own notices. The handheld example does not persist field text. Watch mode
+keeps a desktop-only checkpoint in the local build directory.

@@ -2,7 +2,8 @@
 
 A small first app for the **M5Stack Cardputer Zero (Linux)**. Start, Settings
 and About demonstrate the shared home menu, keyboard navigation and theme
-switching, scrollable lists, and a sample form. There is no network feature, radio, service or timer dependency.
+switching, scrollable lists, a sample form, and a detail page with one action.
+No handheld or network feature is needed to try the desktop preview.
 
 **[Read the Cardputer Zero App Guide](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/)**.
 It is the source of truth for the shell, the build process and troubleshooting.
@@ -10,17 +11,17 @@ The carousel is an optional design preference, not an M5Stack requirement.
 
 ## Quick start
 
-**1. Get the repo.** Copy its HTTPS URL from GitHub's **Code** button. Replace
-the example URL below with that URL or your fork's URL:
+**1. Get the repo.** Use the HTTPS clone URL from GitHub’s **Code** button
+on this repo or your fork:
 
 ```sh
-git clone HTTPS_URL_FROM_GITHUB app-shell
+git clone "PASTE_THE_COPIED_URL_HERE" app-shell
 cd app-shell
 ```
 
 To update a clone later, with your work committed: `git pull --ff-only`.
 
-**2. Try the simulator.** On Apple Silicon with Homebrew:
+**2. Try the simulator.** On Apple Silicon with Homebrew and Python 3.8+:
 
 ```sh
 brew install cmake ninja sdl2 fmt freetype libpng jpeg-turbo
@@ -47,6 +48,14 @@ the configure command above with `-DSIMULATOR_PERF_OVERLAY=ON`, then start
 watch mode again. Use `-DSIMULATOR_PERF_OVERLAY=OFF` to turn it back off.
 
 Press Left/Right or Z/C to choose a menu, Enter to open it, and Esc to return.
+For a first edit, change the Start subtitle in `src/app/starter_ui_layout.h`
+and save. It will update in the existing window on macOS and Linux.
+
+To run the desktop checks after the first build:
+
+```sh
+ctest --test-dir build/darwin-arm64 -C Debug --output-on-failure
+```
 The guide's [building and packaging chapter](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/docs/06-building-and-packaging.html)
 covers the other desktop paths and device prerequisites.
 
@@ -78,8 +87,9 @@ for transfer, verification and rollback.
 
 Start with `src/app/starter_ui_layout.h` for the menu labels and sample pages.
 The form’s Category row shows how to add optional helper text (the `helper` field).
-Set your own package ID and name in `app-identity.cmake` before shipping or
-installing alongside the sample. Reconfigure in a fresh build directory.
+Set your own package ID, name and maintainer in `app-identity.cmake` before
+shipping or installing alongside the sample. Reconfigure in a fresh build
+directory. Your package filename then uses your new ID.
 For the explanation and design choices, use the guide rather than this README.
 
 Based on the [official M5Stack Template at 477fa6d](https://github.com/CardputerZero/Template/tree/477fa6d217b683e3084c361a757f03dc8ca9f753).

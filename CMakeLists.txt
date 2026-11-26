@@ -664,6 +664,10 @@ include(cmake/cm0-package.cmake)
 
 include(CTest)
 if(BUILD_TESTING)
+    set(KEYMAP_FIXTURE "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/cardputerzero-keymap.map")
+    if(NOT EXISTS "${KEYMAP_FIXTURE}")
+        message(FATAL_ERROR "Keyboard regression fixture is missing; use a complete App Shell checkout.")
+    endif()
     if(USE_DESKTOP)
         add_executable(simulator_layout_state_test tests/simulator_layout_state_test.cpp)
         target_link_libraries(simulator_layout_state_test PRIVATE ${PROJECT_NAME}_core)
@@ -690,7 +694,7 @@ if(BUILD_TESTING)
     add_executable(starter_keyboard_regressions tests/keyboard.cpp)
     target_link_libraries(starter_keyboard_regressions PRIVATE ${PROJECT_NAME}_platform)
     target_compile_definitions(starter_keyboard_regressions PRIVATE
-        TEMPLATE_KEYMAP_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/cardputerzero-keymap.map")
+        TEMPLATE_KEYMAP_FIXTURE="${KEYMAP_FIXTURE}")
     add_test(NAME starter_keyboard_regressions COMMAND starter_keyboard_regressions)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         # Actual reader with synthetic events; never opens a physical test device.
@@ -699,7 +703,7 @@ if(BUILD_TESTING)
         target_include_directories(starter_keyboard_evdev_regressions PRIVATE src/platform examples)
         target_compile_definitions(starter_keyboard_evdev_regressions PRIVATE
             TEMPLATE_INPUT_TESTING=1 TEMPLATE_DEVICE_INPUT_TESTS=1
-            TEMPLATE_KEYMAP_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/cardputerzero-keymap.map")
+            TEMPLATE_KEYMAP_FIXTURE="${KEYMAP_FIXTURE}")
         target_link_libraries(starter_keyboard_evdev_regressions PRIVATE lvgl)
         add_test(NAME starter_keyboard_evdev_regressions COMMAND starter_keyboard_evdev_regressions)
     endif()
