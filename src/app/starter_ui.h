@@ -220,7 +220,7 @@ private:
         const auto& palette = theme.home;
         if (nav_.page() == Page::Home) {
             home_ = cp0_ui::HomeMenu::create(root_, palette, Navigation::menu_count,
-                LV_SYMBOL_HOME, STARTER_DISPLAY_NAME, "Z / C  choose    Enter  open    Fn+H  help");
+                LV_SYMBOL_HOME, STARTER_DISPLAY_NAME, nullptr);
             home_.set_battery(battery_);
             update_home(0);
             return;
