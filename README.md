@@ -36,7 +36,10 @@ and rerun the command for all changes. If the preview closes or exits,
 watch mode stops instead of opening a replacement window. The next time you
 deliberately start it, it restores your last local checkpoint (page, selection,
 draft, and caret). Use `--fresh` to start over. Preview checkpoints stay in the
-desktop build directory and are not app storage.
+desktop build directory and are not app storage. Keep using the existing window
+if the watcher says one is already open. Use the watch command again to restore
+your place; running the built executable directly starts a new preview.
+
 The FPS, CPU and frame-time overlay is off by default. To enable it, rerun
 the configure command above with `-DSIMULATOR_PERF_OVERLAY=ON`, then start
 watch mode again. Use `-DSIMULATOR_PERF_OVERLAY=OFF` to turn it back off.
