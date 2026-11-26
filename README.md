@@ -32,7 +32,8 @@ This command requires Python 3.8+. On macOS and Linux, saving
 `src/app/starter_ui_layout.h` refreshes the same simulator window without
 resetting the screen or draft. Other changes build in the background and
 wait for you to close the preview and rerun the command. On Windows, close
-and rerun the command for all changes.
+and rerun the command for all changes. If the preview closes or exits,
+watch mode stops instead of opening a replacement window.
 The FPS, CPU and frame-time overlay is off by default. To enable it, rerun
 the configure command above with `-DSIMULATOR_PERF_OVERLAY=ON`, then start
 watch mode again. Use `-DSIMULATOR_PERF_OVERLAY=OFF` to turn it back off.

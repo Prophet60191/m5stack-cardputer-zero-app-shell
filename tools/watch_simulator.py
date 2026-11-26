@@ -71,6 +71,14 @@ def report(message):
     print(f"[simulator watch] {message}", flush=True)
 
 
+def preview_exited(code):
+    if code == 0:
+        report("Window closed. Watch stopped.")
+        return 0
+    report(f"Simulator exited with code {code}. Watch stopped; rerun it when ready.")
+    return code if code > 0 else 128 - code
+
+
 def watch(build, config):
     manifest = build / f"simulator-{config}.txt"
     module_manifest = build / f"simulator-layout-{config}.txt"
@@ -87,14 +95,7 @@ def watch(build, config):
     try:
         while True:
             if process is not None and (code := process.poll()) is not None:
-                if code == 0:
-                    report("Window closed. Watch stopped.")
-                    return 0
-                report(f"Simulator exited with code {code}. Waiting for a source change.")
-                process = None
-                if stage is not None:
-                    stage.cleanup()
-                    stage = None
+                return preview_exited(code)
             current = snapshot()
             if current != observed:
                 observed = current
@@ -107,9 +108,8 @@ def watch(build, config):
             result = subprocess.run(
                 ["cmake", "--build", str(build), "--config", config], cwd=ROOT
             )
-            if process is not None and process.poll() == 0:
-                report("Window closed. Watch stopped.")
-                return 0
+            if process is not None and (code := process.poll()) is not None:
+                return preview_exited(code)
             if result.returncode != 0:
                 if process is not None and process.poll() is None:
                     report("Build failed. The last good preview stays open; save a fix to retry.")
