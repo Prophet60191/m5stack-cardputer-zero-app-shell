@@ -80,7 +80,9 @@ sudo apt install ./cp0-app-shell_0.1.0_rev1_arm64.deb
 
 Open **App Shell** from the launcher. To remove the sample:
 `sudo apt remove cp0-app-shell`. See the [first-device walkthrough](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/docs/first-device-app.html)
-for transfer, verification and rollback.
+for transfer, verification and rollback. If the launcher icon appears but
+App Shell won’t open, [check the device’s runtime libraries](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/docs/device-app-troubleshooting.html#if-the-executable-is-there-check-what-linux-can-load)
+before reinstalling.
 
 ## Make it yours
 
