@@ -2,7 +2,7 @@
 
 A small first app for the **M5Stack Cardputer Zero (Linux)**. Start, Settings
 and About demonstrate the shared home menu, keyboard navigation and theme
-switching. There is no network feature, radio, service or timer dependency.
+switching, a scrollable list, and a small text field. There is no network feature, radio, service or timer dependency.
 
 **[Read the Cardputer Zero App Guide](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/)**.
 It is the source of truth for the shell, the build process and troubleshooting.
@@ -67,5 +67,6 @@ For the explanation and design choices, use the guide rather than this README.
 
 Based on the [official M5Stack Template at 477fa6d](https://github.com/CardputerZero/Template/tree/477fa6d217b683e3084c361a757f03dc8ca9f753).
 Uses the guide's [shared home menu](https://github.com/Prophet60191/m5stack-cardputer-zero-app-guide/tree/0d2cba392da2a7d79491fc93d10ae284f63c24f6/examples/ui-patterns/carousel-position)
-and LVGL 9.5.0. See [LICENSE](LICENSE), [shared menu license](src/shared/LICENSE),
+and LVGL 9.5.0. See [LICENSE](LICENSE), [keyboard attribution](NOTICE.keyboard.md),
+[shared menu license](src/shared/LICENSE),
 and [font notices](assets/fonts/LICENSE.txt). Not a Store submission.

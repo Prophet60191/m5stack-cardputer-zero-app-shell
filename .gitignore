@@ -148,3 +148,6 @@ temp/
 
 # TODOS
 TODO
+
+# Local CPack staging
+/_CPack_Packages/

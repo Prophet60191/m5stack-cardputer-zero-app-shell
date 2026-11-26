@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "starter_navigation.h"
-#include "../shared/home_menu.h"
+#include "../shared/page_shell.h"
 #include "base_viewmodel.h"
 #include "device_status.h"
 #include "linux_input.h"
 #include "screenshot_service.h"
+#include "theme.h"
+#include <string>
 
 namespace starter {
 struct MenuItem { const char* icon; const char* title; const char* subtitle; };
@@ -15,6 +17,20 @@ inline constexpr MenuItem items[] = {
     {LV_SYMBOL_FILE, "About", "See what this shell includes"},
 };
 static_assert(sizeof(items) / sizeof(items[0]) == Navigation::menu_count);
+inline constexpr const char* about_labels[] = {
+    "Platform", "Home menu", "Keyboard", "Theme", "Scrolling", "Package identity", "Next steps"
+};
+inline constexpr const char* about_details[] = {
+    "Built on the official Cardputer Zero C++/LVGL Template.",
+    "The carousel is a reusable example, not a requirement.",
+    "The same key can be a shortcut or a character, depending on the page.",
+    "Shared colors and font roles keep every page readable in both themes.",
+    "This list wraps and keeps the selected row visible. Its position indicator appears only when there are more rows than can fit on the screen.",
+    "Give your app its own ID so you can install it alongside this shell.",
+    "Read the App Guide for setup, design choices and troubleshooting."
+};
+static_assert(sizeof(about_labels)==sizeof(about_details));
+
 
 class Ui {
 public:
@@ -25,12 +41,14 @@ public:
         lv_obj_remove_flag(root_, LV_OBJ_FLAG_SCROLLABLE);
         platform::set_nav_shortcut_mode(true);
         platform::set_global_key_listener(on_key, this);
+        platform::set_text_entry_query(is_editing, this);
         read_battery();
         render();
         battery_timer_ = lv_timer_create(on_battery, 5000, this);
     }
     ~Ui() {
         platform::clear_global_key_listener(on_key, this);
+        platform::clear_text_entry_query(is_editing, this);
         platform::set_nav_shortcut_mode(false);
         if (battery_timer_) lv_timer_delete(battery_timer_);
         lv_obj_delete(root_);
@@ -42,15 +60,20 @@ private:
     viewmodel::BaseViewModel& vm_;
     Navigation nav_;
     cp0_ui::HomeMenu home_;
+    cp0_ui::ScrollList about_list_;
+    std::size_t about_index_ = 0;
     lv_obj_t* root_{};
     lv_timer_t* battery_timer_{};
     int battery_ = -1;
+    lv_obj_t* editor_{};
+    std::string saved_label_, draft_label_;
+    uint32_t draft_cursor_{};
+    bool quit_armed_{};
 
-    cp0_ui::HomeMenuPalette colors() const {
-        return vm_.is_dark_mode()
-            ? cp0_ui::HomeMenuPalette{0x121214,0x111111,0xEDEBE7,0xFFAF32,0xA6A8AF,0x33353B}
-            : cp0_ui::HomeMenuPalette{0xFFFFFF,0xF7F7F8,0x1F2225,0x9B6008,0x555A5F,0xDEDFE3};
+    static bool is_editing(void* data) {
+        return static_cast<Ui*>(data)->nav_.page() == Page::EditLabel;
     }
+
     void read_battery() {
         const auto data = platform::read_device_status();
         battery_ = data.battery_present ? data.battery_percent : -1;
@@ -62,27 +85,56 @@ private:
     static bool on_key(uint32_t key, const char*, bool held, void* data) {
         return static_cast<Ui*>(data)->key(key, held);
     }
+    void keep_draft() {
+        draft_label_ = lv_textarea_get_text(editor_);
+        draft_cursor_ = lv_textarea_get_cursor_pos(editor_);
+    }
     bool key(uint32_t k, bool held) {
+        const auto page = nav_.page();
         if (held) {
-            if (k == LV_KEY_ESC && nav_.page() == Page::Home) vm_.request_quit();
-            return true;
+            if (k == LV_KEY_ESC && quit_armed_ && page == Page::Home) vm_.request_quit();
+            return page != Page::EditLabel || k == LV_KEY_ESC;
         }
         if (k == platform::kKeyPrintScreen) {
-            platform::screenshot::capture_active_screen();
-            return true;
+            platform::screenshot::capture_active_screen(); return true;
         }
-        if (k == platform::kKeyHelp || k == 'H' || k == 'h') {
+        if (k == platform::kKeyHelp || (page != Page::EditLabel && (k == 'H' || k == 'h'))) {
+            if (page == Page::EditLabel) keep_draft();
             nav_.help(); render(); return true;
         }
         if (k == LV_KEY_ESC) {
+            quit_armed_ = page == Page::Home;
+            if (page == Page::EditLabel) { draft_label_.clear(); draft_cursor_ = 0; }
             nav_.back(); render(); return true;
         }
-        if (nav_.page() == Page::Home) {
+        if (page == Page::EditLabel) {
+            if (k == LV_KEY_ENTER) {
+                keep_draft(); saved_label_ = draft_label_;
+                nav_.back(); render(); return true;
+            }
+            // Keep global non-text controls and focus cycling out of the draft.
+            if (k == LV_KEY_NEXT || k == LV_KEY_PREV ||
+                (k >= platform::kSpecialKeyBase && k < platform::kSpecialKeyBase+256)) return true;
+            return false;
+        }
+        const bool select = k == LV_KEY_ENTER || k == '8';
+        if (page == Page::Home) {
             if (k == LV_KEY_LEFT || k == 'Z' || k == 'z') { nav_.move(-1); update_home(-1); }
             else if (k == LV_KEY_RIGHT || k == 'C' || k == 'c') { nav_.move(1); update_home(1); }
-            else if (k == LV_KEY_ENTER || k == '8') { nav_.open(); render(); }
-        } else if (nav_.page() == Page::Settings && (k == LV_KEY_ENTER || k == '8')) {
-            vm_.set_dark_mode(!vm_.is_dark_mode()); render();
+            else if (select) { nav_.open(); render(); }
+        } else if (page == Page::Settings && select) {
+            vm_.set_dark_mode(!vm_.is_dark_mode());
+            view::apply_lvgl_theme(lv_obj_get_display(root_), vm_.is_dark_mode(), cp0_ui::theme_for(vm_.is_dark_mode()).body);
+            render();
+        } else if (page == Page::About) {
+            if (k == LV_KEY_UP || k == 'f' || k == 'F') about_list_.move(-1);
+            else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') about_list_.move(1);
+            else if (select) { nav_.show_about_detail(); render(); return true; }
+            about_index_ = about_list_.selected();
+        } else if (page == Page::Start && select) {
+            draft_label_ = saved_label_;
+            draft_cursor_ = LV_TEXTAREA_CURSOR_LAST;
+            nav_.edit_label(); render();
         }
         return true;
     }
@@ -93,8 +145,8 @@ private:
                        items[(i+1)%count].icon, items[i].title, items[i].subtitle);
         home_.animate(direction);
     }
-    void label(const char* text, int y, const lv_font_t* font, uint32_t ink) {
-        auto* l = lv_label_create(root_);
+    void label(lv_obj_t* parent, const char* text, int y, const lv_font_t* font, uint32_t ink) {
+        auto* l = lv_label_create(parent);
         lv_obj_set_pos(l, 8, y);
         lv_obj_set_width(l, 304);
         lv_obj_set_style_text_color(l, lv_color_hex(ink), 0);
@@ -103,8 +155,14 @@ private:
     }
     void render() {
         home_ = {};
+        about_list_ = {};
+        if (editor_) {
+            if (auto* group = lv_group_get_default()) lv_group_set_editing(group, false);
+            editor_ = nullptr;
+        }
         lv_obj_clean(root_);
-        const auto palette = colors();
+        const auto theme = cp0_ui::theme_for(vm_.is_dark_mode());
+        const auto& palette = theme.home;
         if (nav_.page() == Page::Home) {
             home_ = cp0_ui::HomeMenu::create(root_, palette, Navigation::menu_count,
                 LV_SYMBOL_HOME, STARTER_DISPLAY_NAME, "Z / C  choose    Enter  open    Fn+H  help");
@@ -112,25 +170,60 @@ private:
             update_home(0);
             return;
         }
-        lv_obj_set_style_bg_opa(root_, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(root_, lv_color_hex(palette.background), 0);
+        std::string text;
         const char *title="", *body="", *footer="Esc  back";
         switch (nav_.page()) {
         case Page::Start:
-            title="Start"; body="This is the first destination.\nReplace this screen with your app's first task."; break;
+            title="Start";
+            text = saved_label_.empty() ? "Try a short label. It is kept only for this run."
+                                        : "Label: " + saved_label_;
+            body=text.c_str(); footer="Enter  edit label    Esc  back"; break;
         case Page::Settings:
             title="Settings";
             body=vm_.is_dark_mode() ? "Appearance: dark" : "Appearance: light";
             footer="Enter  change theme    Esc  back"; break;
-        case Page::About:
-            title="About"; body="Official Template foundation.\nShared NFC Tools-style home menu.\nNo extra services or hardware required."; break;
+        case Page::About: {
+            const auto frame = cp0_ui::PageFrame::create(root_, theme, "About", "F / X  move    Enter  open    Esc  back");
+            about_list_ = cp0_ui::ScrollList::create(frame.body, theme, about_labels, sizeof(about_labels)/sizeof(*about_labels));
+            about_list_.select(about_index_);
+            return;
+        }
+        case Page::AboutDetail:
+            title=about_labels[about_index_]; body=about_details[about_index_]; break;
         case Page::Help:
-            title="Keyboard help"; body="Home: Z / C or Left / Right, then Enter\nFn+H: help   Esc: back\nHold Esc on home to quit."; break;
+            title="Keyboard help"; body="Home: Z / C or Left / Right, then Enter\nLists: F / X or Up / Down\nFn+H: help   Esc: back\nHold Esc on home to quit."; break;
+        case Page::EditLabel: {
+            const auto frame = cp0_ui::PageFrame::create(root_, theme, "Edit label", "Enter  keep    Esc  cancel    Fn+H  help");
+            editor_ = lv_textarea_create(frame.body);
+            lv_obj_set_pos(editor_, 8, 20);
+            lv_obj_set_size(editor_, 304, 40);
+            lv_textarea_set_one_line(editor_, true);
+            lv_textarea_set_max_length(editor_, 32);
+            lv_textarea_set_placeholder_text(editor_, "Type a short label");
+            lv_obj_set_style_text_font(editor_, theme.body, 0);
+            lv_obj_set_style_text_color(editor_, lv_color_hex(palette.text), 0);
+            lv_obj_set_style_bg_color(editor_, lv_color_hex(palette.bar), 0);
+            lv_obj_set_style_border_color(editor_, lv_color_hex(palette.accent), 0);
+            for (const lv_style_selector_t state : {LV_STATE_FOCUSED, LV_STATE_FOCUS_KEY, LV_STATE_EDITED}) {
+                lv_obj_set_style_outline_color(editor_, lv_color_hex(palette.accent), state);
+                lv_obj_set_style_outline_width(editor_, 1, state);
+            }
+            lv_obj_set_style_text_color(editor_, lv_color_hex(palette.muted), LV_PART_TEXTAREA_PLACEHOLDER);
+            lv_obj_set_style_bg_color(editor_, lv_color_hex(palette.accent), LV_PART_CURSOR);
+            lv_obj_set_style_bg_opa(editor_, LV_OPA_COVER, LV_PART_CURSOR);
+            lv_textarea_set_text(editor_, draft_label_.c_str());
+            lv_textarea_set_cursor_pos(editor_, draft_cursor_);
+            if (auto* group = lv_group_get_default()) {
+                if (lv_obj_get_group(editor_) != group) lv_group_add_obj(group, editor_);
+                lv_group_focus_obj(editor_);
+                lv_group_set_editing(group, true);
+            }
+            return;
+        }
         case Page::Home: return;
         }
-        label(title, 8, &lv_font_montserrat_16, palette.text);
-        label(body, 45, &lv_font_montserrat_12, palette.text);
-        label(footer, 153, &lv_font_montserrat_10, palette.muted);
+        const auto frame = cp0_ui::PageFrame::create(root_, theme, title, footer);
+        label(frame.body, body, 18, theme.body, palette.text);
     }
 };
 } // namespace starter

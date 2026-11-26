@@ -639,4 +639,26 @@ if(BUILD_TESTING)
     add_executable(starter_navigation_test tests/starter_navigation_test.cpp)
     target_include_directories(starter_navigation_test PRIVATE src/app)
     add_test(NAME starter_navigation COMMAND starter_navigation_test)
+
+    add_executable(starter_page_test tests/starter_page_test.cpp)
+    target_include_directories(starter_page_test PRIVATE src/shared)
+    target_link_libraries(starter_page_test PRIVATE lvgl)
+    add_test(NAME starter_page COMMAND starter_page_test)
+
+    add_executable(starter_keyboard_regressions tests/keyboard.cpp)
+    target_link_libraries(starter_keyboard_regressions PRIVATE ${PROJECT_NAME}_platform)
+    target_compile_definitions(starter_keyboard_regressions PRIVATE
+        TEMPLATE_KEYMAP_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/cardputerzero-keymap.map")
+    add_test(NAME starter_keyboard_regressions COMMAND starter_keyboard_regressions)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # Actual reader with synthetic events; never opens a physical test device.
+        add_executable(starter_keyboard_evdev_regressions tests/keyboard.cpp
+            src/platform/linux_input.cpp src/platform/keyboard_decoder.cpp examples/keyboard_editor.cpp)
+        target_include_directories(starter_keyboard_evdev_regressions PRIVATE src/platform examples)
+        target_compile_definitions(starter_keyboard_evdev_regressions PRIVATE
+            TEMPLATE_INPUT_TESTING=1 TEMPLATE_DEVICE_INPUT_TESTS=1
+            TEMPLATE_KEYMAP_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/cardputerzero-keymap.map")
+        target_link_libraries(starter_keyboard_evdev_regressions PRIVATE lvgl)
+        add_test(NAME starter_keyboard_evdev_regressions COMMAND starter_keyboard_evdev_regressions)
+    endif()
 endif()
