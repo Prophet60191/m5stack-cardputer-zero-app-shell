@@ -28,8 +28,11 @@ cmake --preset darwin-arm64 -DCMAKE_PREFIX_PATH="$(brew --prefix)"
 python3 tools/watch_simulator.py build/darwin-arm64
 ```
 
-This command requires Python 3.8+ and automatically rebuilds and reopens the
-preview when you save. It starts a fresh session, so unsaved form edits reset.
+This command requires Python 3.8+. On macOS and Linux, saving
+`src/app/starter_ui_layout.h` refreshes the same simulator window without
+resetting the screen or draft. Other changes build in the background and
+wait for you to close the preview and rerun the command. On Windows, close
+and rerun the command for all changes.
 The FPS, CPU and frame-time overlay is off by default. To enable it, rerun
 the configure command above with `-DSIMULATOR_PERF_OVERLAY=ON`, then start
 watch mode again. Use `-DSIMULATOR_PERF_OVERLAY=OFF` to turn it back off.
@@ -64,7 +67,8 @@ for transfer, verification and rollback.
 
 ## Make it yours
 
-Start with `src/app/starter_ui.h` for the menu labels and example page.
+Start with `src/app/starter_ui_layout.h` for the menu labels and sample pages.
+The form’s Category row shows how to add optional helper text (the `helper` field).
 Set your own package ID and name in `app-identity.cmake` before shipping or
 installing alongside the sample. Reconfigure in a fresh build directory.
 For the explanation and design choices, use the guide rather than this README.

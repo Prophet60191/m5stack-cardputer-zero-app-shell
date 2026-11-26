@@ -23,6 +23,10 @@
 #if USE_DESKTOP
 #include "desktop_simulator_frame.h"
 #endif
+#ifdef CP0_LIVE_LAYOUT
+#include "../preview/live_layout.h"
+#include <optional>
+#endif
 
 #if !USE_DESKTOP
 #if APP_USE_DRM
@@ -188,7 +192,13 @@ int Application::run() {
     simulator_frame.bind_dark_mode(view_model.dark_mode_subject());
 #endif
 
+#ifdef CP0_LIVE_LAYOUT
+    std::optional<starter::LiveLayout> live_layout;
+#endif
     starter::Ui starter_ui(view_model);
+#ifdef CP0_LIVE_LAYOUT
+    live_layout.emplace(starter_ui);
+#endif
 
     DarkModePersistence dark_mode_persistence{user_config_path, view_model.is_dark_mode()};
     auto* dark_mode_observer = lv_subject_add_observer(view_model.dark_mode_subject(),
@@ -207,6 +217,9 @@ int Application::run() {
            && simulator_frame.process_events()
 #endif
     ) {
+#ifdef CP0_LIVE_LAYOUT
+        live_layout->poll();
+#endif
         lv_timer_handler();
         lv_delay_ms(5);
     }

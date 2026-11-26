@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild and restart a configured Cardputer Zero desktop simulator on save."""
+"""Watch a desktop build and refresh its layout in the same window."""
 
 import argparse
 import os
@@ -15,6 +15,7 @@ BUILD_FILES = ("CMakeLists.txt", "app-identity.cmake", "vcpkg.json",
                "vcpkg-configuration.json")
 POLL = 0.20
 SETTLE = 0.40
+LIVE_LAYOUT = ROOT / "src/app/starter_ui_layout.h"
 
 
 def snapshot():
@@ -44,7 +45,7 @@ def stop(process):
         process.wait()
 
 
-def launch(manifest):
+def launch(manifest, request=None):
     binary = Path(manifest.read_text(encoding="utf-8").strip())
     stage = None
     try:
@@ -56,7 +57,10 @@ def launch(manifest):
             for dll in binary.parent.glob("*.dll"):
                 shutil.copy2(dll, dest / dll.name)
             binary = shutil.copy2(binary, dest / binary.name)
-        return subprocess.Popen([str(binary)], cwd=ROOT), stage
+        env = dict(os.environ)
+        if request is not None:
+            env["CP0_PREVIEW_LAYOUT"] = str(request)
+        return subprocess.Popen([str(binary)], cwd=ROOT, env=env), stage
     except BaseException:
         if stage is not None:
             stage.cleanup()
@@ -69,7 +73,13 @@ def report(message):
 
 def watch(build, config):
     manifest = build / f"simulator-{config}.txt"
+    module_manifest = build / f"simulator-layout-{config}.txt"
     process = stage = None
+    host_sources = None
+    generation = 0
+    work = tempfile.TemporaryDirectory(prefix="cardputer-layout-")
+    workdir = Path(work.name)
+    request = workdir / "current.txt"
     last_built = None
     observed = snapshot()
     changed_at = time.monotonic() - SETTLE
@@ -106,19 +116,33 @@ def watch(build, config):
                 else:
                     report("Build failed. Save a fix to retry.")
                 continue
-            # If files changed during compilation, wait for a stable build before restart.
+            # If files changed during compilation, wait for a stable build before publishing.
             if snapshot() != last_built:
                 continue
             try:
-                newest, newest_stage = launch(manifest)
-            except OSError as error:
-                report(f"Could not launch simulator: {error}. Save a change to retry.")
-                continue
-            stop(process)
-            if stage is not None:
-                stage.cleanup()
-            process, stage = newest, newest_stage
-            report("Preview updated.")
+                host_now = {p: v for p, v in current.items() if p != LIVE_LAYOUT}
+                if process is None:
+                    request.unlink(missing_ok=True)
+                    process, stage = launch(manifest, request if module_manifest.is_file() else None)
+                    host_sources = host_now
+                    report("Preview opened.")
+                elif not module_manifest.is_file():
+                    report("Build ready. Close and rerun watch mode to apply it on this platform.")
+                elif host_now != host_sources:
+                    report("Host changed. Close and rerun watch mode to apply it; this window stays open.")
+                else:
+                    module = Path(module_manifest.read_text(encoding="utf-8").strip())
+                    generation += 1
+                    published = workdir / f"layout-{generation}{module.suffix}"
+                    shutil.copy2(module, published)
+                    next_request = workdir / "next.txt"
+                    next_request.write_text(str(published) + "\n", encoding="utf-8")
+                    next_request.replace(request)
+                    if generation > 3:
+                        (workdir / f"layout-{generation - 3}{module.suffix}").unlink(missing_ok=True)
+                    report("Layout change sent to the existing preview.")
+            except (OSError, ValueError) as error:
+                report(f"Could not update simulator: {error}. Save a change to retry.")
     except KeyboardInterrupt:
         report("Watch stopped.")
         return 0
@@ -126,6 +150,7 @@ def watch(build, config):
         stop(process)
         if stage is not None:
             stage.cleanup()
+        work.cleanup()
 
 
 def main():

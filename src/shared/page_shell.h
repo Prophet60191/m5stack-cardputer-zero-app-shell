@@ -2,6 +2,7 @@
 #pragma once
 
 #include "home_menu.h"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -106,6 +107,7 @@ struct ListItem {
     std::string title;
     std::string secondary; // A short description or the current setting value.
     bool opens = false;
+    std::string helper; // Optional subtext on a setting row, separate from its value.
 };
 
 // A visible window of complete rows. The marker does not take focus or move
@@ -121,6 +123,12 @@ public:
         list.style_ = style;
         if (!body) return list;
         if (items && count) list.items_.assign(items, items + count);
+        if (!list.explanation()) {
+            const auto helpers = std::count_if(list.items_.begin(), list.items_.end(),
+                [](const auto& item) { return !item.helper.empty(); });
+            list.setting_slots_ = helpers > 1 ? 3 : 4;
+            list.has_helpers_ = helpers != 0;
+        }
         using namespace page_detail;
         const bool explain = list.explanation();
         const int width = explain || list.has_overflow() ? 292 : 304;
@@ -145,7 +153,13 @@ public:
             lv_obj_set_style_text_align(row.secondary, explain ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT, 0);
             row.chevron = text(row.panel, LV_SYMBOL_RIGHT, theme.small, theme.home.accent, 12, 16);
             if (explain) lv_obj_set_pos(row.chevron, 273, 9);
-            else lv_obj_add_flag(row.chevron, LV_OBJ_FLAG_HIDDEN);
+            else {
+                lv_obj_add_flag(row.chevron, LV_OBJ_FLAG_HIDDEN);
+                if (list.has_helpers_) {
+                    row.helper = text(row.panel, "", theme.small, theme.home.muted, width - 16, 13);
+                    lv_obj_set_pos(row.helper, 8, 22);
+                }
+            }
         }
         if (list.has_overflow()) {
             list.track_ = panel(list.window_);
@@ -161,7 +175,13 @@ public:
     }
 
     std::size_t selected() const { return selected_; }
-    std::size_t visible_rows() const { return explanation() ? 3 : 4; }
+    std::size_t first_visible() const { return first_; }
+    void restore_window(std::size_t index, std::size_t first) {
+        if (items_.empty()) return;
+        first_ = std::min(first, has_overflow() ? items_.size() - visible_rows() : 0);
+        select(std::min(index, items_.size() - 1));
+    }
+    std::size_t visible_rows() const { return explanation() ? 3 : setting_slots_; }
     bool has_overflow() const { return items_.size() > visible_rows(); }
 
     void move(int delta) {
@@ -184,23 +204,28 @@ public:
     void set_theme(const PageTheme& theme) { theme_ = theme; draw(); }
 
 private:
-    struct Row { lv_obj_t *panel{}, *stripe{}, *name{}, *secondary{}, *chevron{}; };
+    struct Row { lv_obj_t *panel{}, *stripe{}, *name{}, *secondary{}, *chevron{}, *helper{}; };
     PageTheme theme_{};
     RowStyle style_ = RowStyle::Setting;
     lv_obj_t *window_{}, *track_{}, *thumb_{};
     Row rows_[max_visible_rows]{};
     std::vector<ListItem> items_;
-    std::size_t selected_{}, first_{};
+    std::size_t selected_{}, first_{}, setting_slots_ = 4;
+    bool has_helpers_ = false;
 
     bool explanation() const { return style_ == RowStyle::Explanation; }
     int row_height() const { return explanation() ? 37 : 24; }
     int row_step() const { return explanation() ? 40 : 26; }
-    int track_height() const { return row_height() + (static_cast<int>(visible_rows()) - 1) * row_step(); }
+    int track_height() const {
+        if (has_helpers_) return PageFrame::body_height - 10;
+        return row_height() + (static_cast<int>(visible_rows()) - 1) * row_step();
+    }
 
     void draw() {
         if (!window_) return;
         using namespace page_detail;
         const auto accent = explanation() ? theme_.explanation_accent : theme_.home.accent;
+        int setting_y = 5;
         for (std::size_t i = 0; i < visible_rows(); ++i) {
             const auto& row = rows_[i];
             const auto index = first_ + i;
@@ -210,6 +235,19 @@ private:
             }
             const auto& item = items_[index];
             lv_obj_remove_flag(row.panel, LV_OBJ_FLAG_HIDDEN);
+            if (row.helper) {
+                const bool expanded = !item.helper.empty();
+                const int height = expanded ? 36 : row_height();
+                lv_obj_set_y(row.panel, setting_y);
+                lv_obj_set_height(row.panel, height);
+                lv_obj_set_height(row.stripe, height);
+                setting_y += height + 2;
+                if (expanded) {
+                    lv_obj_remove_flag(row.helper, LV_OBJ_FLAG_HIDDEN);
+                    lv_label_set_text(row.helper, item.helper.c_str());
+                    lv_obj_set_style_text_color(row.helper, lv_color_hex(theme_.home.muted), 0);
+                } else lv_obj_add_flag(row.helper, LV_OBJ_FLAG_HIDDEN);
+            }
             const bool focused = index == selected_;
             fill(row.panel, explanation() ? theme_.explanation_fill : theme_.selected_fill,
                  focused ? LV_OPA_COVER : LV_OPA_TRANSP);

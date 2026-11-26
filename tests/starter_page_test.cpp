@@ -60,6 +60,33 @@ int main() {
             }
         }
     }
+    for (bool dark : {false, true}) {
+        auto* root = lv_obj_create(lv_screen_active());
+        lv_obj_remove_style_all(root);
+        lv_obj_set_size(root, 320, 170);
+        const auto theme = cp0_ui::theme_for(dark);
+        const auto frame = cp0_ui::PageFrame::create(root, theme, "Form", "Esc back");
+        const cp0_ui::ListItem fields[]{
+            {"Label", "example"}, {"Quantity", "1"},
+            {"Category", "Research", false, "Use a short label."},
+            {"Reference", "none"}, {"Note", "none"}};
+        auto list = cp0_ui::ScrollList::create(frame.body, theme, cp0_ui::RowStyle::Setting, fields, 5);
+        auto* window = lv_obj_get_child(frame.body, 0);
+        auto* row = lv_obj_get_child(window, 2);
+        auto* helper = lv_obj_get_child(row, 4);
+        lv_obj_update_layout(root);
+        expect(list.visible_rows() == 4 && list.has_overflow());
+        expect(lv_obj_get_height(row) == 36);
+        expect(std::strcmp(lv_label_get_text(helper), "Use a short label.") == 0);
+        expect(std::strcmp(lv_label_get_text(lv_obj_get_child(row, 2)), "Research") == 0);
+        expect(lv_obj_get_style_text_align(lv_obj_get_child(row, 2), LV_PART_MAIN) == LV_TEXT_ALIGN_RIGHT);
+        expect(lv_obj_has_flag(lv_obj_get_child(lv_obj_get_child(window, 0), 4), LV_OBJ_FLAG_HIDDEN));
+        list.restore_window(2, 1);
+        expect(list.selected() == 2 && list.first_visible() == 1);
+        expect(lv_obj_has_flag(helper, LV_OBJ_FLAG_HIDDEN));
+        expect(lv_obj_get_y(frame.footer) == 147);
+        lv_obj_delete(root);
+    }
     lv_display_delete(display);
     lv_deinit();
 }

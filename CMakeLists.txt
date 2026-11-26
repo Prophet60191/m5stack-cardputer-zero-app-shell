@@ -641,6 +641,24 @@ if(USE_DESKTOP)
 ")
 endif()
 
+# The desktop preview module uses the same LVGL runtime as its host.
+# Do not link a second copy of LVGL into this module.
+if(USE_DESKTOP AND UNIX AND NOT CMAKE_CROSSCOMPILING)
+    target_compile_definitions(${PROJECT_NAME}_core PRIVATE CP0_LIVE_LAYOUT)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_DL_LIBS})
+    set_target_properties(${PROJECT_NAME} PROPERTIES ENABLE_EXPORTS ON)
+    add_library(cp0_preview_layout MODULE src/preview/layout_module.cpp)
+    target_link_libraries(cp0_preview_layout PRIVATE $<COMPILE_ONLY:${PROJECT_NAME}_core>)
+    set_target_properties(cp0_preview_layout PROPERTIES CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+    if(APPLE)
+        target_link_options(cp0_preview_layout PRIVATE "LINKER:-undefined,dynamic_lookup")
+    endif()
+    file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/simulator-layout-$<CONFIG>.txt"
+        CONTENT "$<TARGET_FILE:cp0_preview_layout>
+")
+endif()
+
 # Package deb
 include(cmake/cm0-package.cmake)
 
