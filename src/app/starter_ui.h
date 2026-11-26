@@ -231,7 +231,7 @@ private:
             const char* status = form_.dirty() ? "Example form (unsaved)" :
                                  saved_feedback_ ? "Example form (saved for this run)" : "Example form";
             const auto frame = cp0_ui::PageFrame::create(root_, theme, status,
-                "F / X  move    Enter  edit    1  save form    Esc  back");
+                "Enter  edit    1  save form    Esc  back");
             std::array<cp0_ui::ListItem,5> fields;
             for (std::size_t i=0; i<fields.size(); ++i)
                 fields[i] = {form_fields[i], form_.draft()[i].empty() ? "Not set" : form_.draft()[i]};
@@ -241,7 +241,7 @@ private:
         }
         case Page::ConfirmDiscard: {
             const auto frame=cp0_ui::PageFrame::create(root_,theme,"Leave without saving?",
-                "F / X  choose    Enter  confirm    Esc  keep editing");
+                "Enter  confirm    Esc  keep editing");
             const cp0_ui::ListItem options[]{
                 {"Keep editing", "Return to the form"},
                 {"Discard changes", "Restore the last saved values"}
@@ -251,7 +251,7 @@ private:
             return;
         }
         case Page::Settings: {
-            const auto frame = cp0_ui::PageFrame::create(root_, theme, "Settings", "F / X  move    Enter  change    Esc  back");
+            const auto frame = cp0_ui::PageFrame::create(root_, theme, "Settings", "Enter  change    Esc  back");
             const cp0_ui::ListItem options[]{
                 {"Appearance",vm_.is_dark_mode() ? "Dark" : "Light"},
                 {"App version",STARTER_VERSION}
@@ -261,7 +261,7 @@ private:
             return;
         }
         case Page::About: {
-            const auto frame = cp0_ui::PageFrame::create(root_, theme, "About", "F / X  move    Enter  open    Esc  back");
+            const auto frame = cp0_ui::PageFrame::create(root_, theme, "About", "Enter  open    Esc  back");
             about_list_ = cp0_ui::ScrollList::create(frame.body, theme, cp0_ui::RowStyle::Explanation, about_items, sizeof(about_items)/sizeof(*about_items));
             about_list_.select(about_index_);
             return;
