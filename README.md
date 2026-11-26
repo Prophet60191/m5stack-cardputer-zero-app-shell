@@ -2,7 +2,7 @@
 
 A small first app for the **M5Stack Cardputer Zero (Linux)**. Start, Settings
 and About demonstrate the shared home menu, keyboard navigation and theme
-switching, a scrollable list, and a small text field. There is no network feature, radio, service or timer dependency.
+switching, scrollable lists, and a sample form. There is no network feature, radio, service or timer dependency.
 
 **[Read the Cardputer Zero App Guide](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/)**.
 It is the source of truth for the shell, the build process and troubleshooting.
@@ -25,10 +25,14 @@ To update a clone later, with your work committed: `git pull --ff-only`.
 ```sh
 brew install cmake ninja sdl2 fmt freetype libpng jpeg-turbo
 cmake --preset darwin-arm64 -DCMAKE_PREFIX_PATH="$(brew --prefix)"
-cmake --build build/darwin-arm64 --config Debug
-ctest --test-dir build/darwin-arm64 -C Debug --output-on-failure
-./build/darwin-arm64/Debug/cp0-app-shell
+python3 tools/watch_simulator.py build/darwin-arm64
 ```
+
+This command requires Python 3.8+ and automatically rebuilds and reopens the
+preview when you save. It starts a fresh session, so unsaved form edits reset.
+The FPS, CPU and frame-time overlay is off by default. To enable it, rerun
+the configure command above with `-DSIMULATOR_PERF_OVERLAY=ON`, then start
+watch mode again. Use `-DSIMULATOR_PERF_OVERLAY=OFF` to turn it back off.
 
 Press Left/Right or Z/C to choose a menu, Enter to open it, and Esc to return.
 The guide's [building and packaging chapter](https://prophet60191.github.io/m5stack-cardputer-zero-app-guide/docs/06-building-and-packaging.html)

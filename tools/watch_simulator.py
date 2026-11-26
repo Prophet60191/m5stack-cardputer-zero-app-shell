@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Rebuild and restart a configured Cardputer Zero desktop simulator on save."""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE_DIRS = ("src", "assets", "config", "cmake", "examples")
+BUILD_FILES = ("CMakeLists.txt", "app-identity.cmake", "vcpkg.json",
+               "vcpkg-configuration.json")
+POLL = 0.20
+SETTLE = 0.40
+
+
+def snapshot():
+    paths = [ROOT / name for name in BUILD_FILES]
+    for name in SOURCE_DIRS:
+        paths.extend(p for p in (ROOT / name).rglob("*") if not p.name.startswith("."))
+    result = {}
+    for path in paths:
+        try:
+            if path.is_file():
+                stat = path.stat()
+                result[path] = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        except FileNotFoundError:
+            # An editor can replace a file atomically while this scan is in progress.
+            pass
+    return result
+
+
+def stop(process):
+    if process is None or process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def launch(manifest):
+    binary = Path(manifest.read_text(encoding="utf-8").strip())
+    stage = None
+    try:
+        if os.name == "nt":
+            # Windows locks running executables and DLLs. Run a copy so the next
+            # build can still write its outputs while the last good preview runs.
+            stage = tempfile.TemporaryDirectory(prefix="cardputer-simulator-")
+            dest = Path(stage.name)
+            for dll in binary.parent.glob("*.dll"):
+                shutil.copy2(dll, dest / dll.name)
+            binary = shutil.copy2(binary, dest / binary.name)
+        return subprocess.Popen([str(binary)], cwd=ROOT), stage
+    except BaseException:
+        if stage is not None:
+            stage.cleanup()
+        raise
+
+
+def report(message):
+    print(f"[simulator watch] {message}", flush=True)
+
+
+def watch(build, config):
+    manifest = build / f"simulator-{config}.txt"
+    process = stage = None
+    last_built = None
+    observed = snapshot()
+    changed_at = time.monotonic() - SETTLE
+    report("Watching source, assets and config. Close the window or press Ctrl+C to stop.")
+    try:
+        while True:
+            if process is not None and (code := process.poll()) is not None:
+                if code == 0:
+                    report("Window closed. Watch stopped.")
+                    return 0
+                report(f"Simulator exited with code {code}. Waiting for a source change.")
+                process = None
+                if stage is not None:
+                    stage.cleanup()
+                    stage = None
+            current = snapshot()
+            if current != observed:
+                observed = current
+                changed_at = time.monotonic()
+            if current == last_built or time.monotonic() - changed_at < SETTLE:
+                time.sleep(POLL)
+                continue
+            last_built = current
+            report("Building…")
+            result = subprocess.run(
+                ["cmake", "--build", str(build), "--config", config], cwd=ROOT
+            )
+            if process is not None and process.poll() == 0:
+                report("Window closed. Watch stopped.")
+                return 0
+            if result.returncode != 0:
+                if process is not None and process.poll() is None:
+                    report("Build failed. The last good preview stays open; save a fix to retry.")
+                else:
+                    report("Build failed. Save a fix to retry.")
+                continue
+            # If files changed during compilation, wait for a stable build before restart.
+            if snapshot() != last_built:
+                continue
+            try:
+                newest, newest_stage = launch(manifest)
+            except OSError as error:
+                report(f"Could not launch simulator: {error}. Save a change to retry.")
+                continue
+            stop(process)
+            if stage is not None:
+                stage.cleanup()
+            process, stage = newest, newest_stage
+            report("Preview updated.")
+    except KeyboardInterrupt:
+        report("Watch stopped.")
+        return 0
+    finally:
+        stop(process)
+        if stage is not None:
+            stage.cleanup()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("build_dir", type=Path, help="configured CMake desktop build directory")
+    parser.add_argument("--config", choices=("Debug", "Release"), default="Debug")
+    args = parser.parse_args()
+    build = args.build_dir.resolve()
+    if not (build / "CMakeCache.txt").is_file():
+        parser.error(f"{build} is not configured; run a desktop CMake configure preset first")
+    if shutil.which("cmake") is None:
+        parser.error("cmake was not found on PATH")
+    settings = (build / "CMakeCache.txt").read_text(encoding="utf-8").splitlines()
+    if "USE_DESKTOP:BOOL=OFF" in settings:
+        parser.error("watch mode requires a desktop build (USE_DESKTOP=ON)")
+    return watch(build, args.config)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

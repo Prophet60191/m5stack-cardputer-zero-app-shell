@@ -181,8 +181,11 @@
    PERFORMANCE MONITOR
  *====================*/
 
-#define LV_USE_PERF_MONITOR                0
-#define LV_USE_SYSMON                      0
+#ifndef SIMULATOR_PERF_OVERLAY
+#define SIMULATOR_PERF_OVERLAY             0
+#endif
+#define LV_USE_PERF_MONITOR               SIMULATOR_PERF_OVERLAY
+#define LV_USE_SYSMON                     SIMULATOR_PERF_OVERLAY
 
 /*====================
    ANIMATION

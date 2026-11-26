@@ -19,6 +19,7 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 # USE_DESKTOP: whether to build desktop emulator, useful when you want preview with LVGL simulator
 # For instance, '-DUSE_DESKTOP=OFF' suggest building for CM0
 set(USE_DESKTOP ON CACHE BOOL "Build the desktop emulator target with LVGL SDL support")
+option(SIMULATOR_PERF_OVERLAY "Show FPS, CPU and frame time in the desktop simulator" OFF)
 set(APP_NAME "${PROJECT_NAME}" CACHE STRING "Application name used for installed asset lookup")
 set(APP_ASSETS_ROOT "" CACHE PATH "Optional runtime assets root. Expected subdirectories include fonts/")
 set(APP_CONFIG_FILE "" CACHE FILEPATH "Application config file; defaults to the repository file on desktop and /etc/${STARTER_PACKAGE_ID}.conf on device")
@@ -74,6 +75,7 @@ get_filename_component(LVGL_INCLUDE_PARENT "${LVGL_SOURCE_DIR}" DIRECTORY)
 # desktop builds
 if(USE_DESKTOP)
     message(STATUS "Configuring DESKTOP build")
+    target_compile_definitions(lvgl PUBLIC SIMULATOR_PERF_OVERLAY=$<BOOL:${SIMULATOR_PERF_OVERLAY}>)
 
     # =========================
     # PNG
@@ -631,6 +633,13 @@ target_link_libraries(${PROJECT_NAME}
         ${PROJECT_NAME}_view
         ${PROJECT_NAME}_viewmodel
 )
+
+# Hand the desktop watcher the actual executable path, even after a fork renames it.
+if(USE_DESKTOP)
+    file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/simulator-$<CONFIG>.txt"
+        CONTENT "$<TARGET_FILE:${PROJECT_NAME}>
+")
+endif()
 
 # Package deb
 include(cmake/cm0-package.cmake)
