@@ -146,6 +146,10 @@ int main() {
                "About uses the Start full-height stripe");
         press(LV_KEY_ENTER); // Platform is short.
         auto* body = child(root, 1);
+        const auto footer_text = [&] { return label(child(child(root, 2), 1)); };
+        expect(footer_text() == "Esc  back", "read-only detail has Back only");
+        press('1');
+        expect(footer_text() == "Esc  back", "read-only detail ignores action key");
         lv_obj_update_layout(root);
         lv_area_t horizontal{}, vertical{};
         lv_obj_get_scrollbar_area(body, &horizontal, &vertical);
@@ -170,6 +174,14 @@ int main() {
         const auto scroll = lv_obj_get_scroll_y(body);
         lv_obj_update_layout(root);
         expect(lv_obj_get_y(header) == 0 && lv_obj_get_y(footer) == 147, "header and Back stay fixed");
+        expect(footer_text() == "1  Mark as read    Esc  back", "action and Back share fixed footer");
+        press('1');
+        expect(footer_text() == "Marked as read    Esc  back", "success shown in place");
+        expect(child(root, 1) == body && child(root, 2) == footer && lv_obj_get_scroll_y(body) == scroll,
+               "action does not replace the body, footer, or move the text");
+        press('1');
+        expect(footer_text() == "Marked as read    Esc  back" && lv_obj_get_scroll_y(body) == scroll,
+               "repeat is harmless");
 
         std::stringstream detail_checkpoint;
         ui.save_preview(detail_checkpoint);
@@ -178,6 +190,7 @@ int main() {
         expect(ui.restore_preview(detail_checkpoint), "restore detail checkpoint");
         expect(title() == "Scrolling" && lv_obj_get_scroll_y(child(root, 1)) == scroll,
                "reading position recovered after reopen");
+        expect(footer_text() == "Marked as read    Esc  back", "action state survives a preview reopen");
         press(LV_KEY_UP);
         expect(lv_obj_get_scroll_y(child(root, 1)) < scroll, "Up scrolls back");
         press(LV_KEY_ESC);

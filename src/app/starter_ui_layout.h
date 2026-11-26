@@ -34,13 +34,13 @@ inline constexpr const char* about_details[] = {
     "Only the reading area moves on this page. The title and Back hint stay visible.\n\n"
     "Use Up and Down to read more. The marker on the right shows where you are. Short detail pages do not show a marker.\n\n"
     "In a list, the selected row stays visible as you move. Esc returns to the selected row and the same part of that list.\n\n"
-    "This page is read-only. Press Esc when you are finished.",
+    "When you finish reading, press 1 to mark this page as read, or Esc to go back.",
     "Give your app its own ID so you can install it alongside this shell.",
     "Read the App Guide for setup, design choices and troubleshooting."
 };
 static_assert(sizeof(about_labels)==sizeof(about_details));
 constexpr auto about_count = sizeof(about_items) / sizeof(*about_items);
-static_assert(about_count > 0);
+static_assert(about_count > scrolling_detail);
 // Local, synthetic form values. They demonstrate the interaction contract,
 // not what fields or durable storage a real app must use.
 inline constexpr const char* form_fields[]{"Label","Quantity","Category","Reference","Note"};
@@ -131,7 +131,8 @@ void Ui::render_layout() {
         return;
     }
     case Page::AboutDetail:
-        detail_ = cp0_ui::DetailPage::create(root_, theme, about_labels[about_index_], about_details[about_index_]);
+        detail_ = cp0_ui::DetailPage::create(root_, theme, about_labels[about_index_], about_details[about_index_],
+            about_index_ == scrolling_detail ? scrolling_footer(scrolling_read_) : "Esc  back");
         return;
     case Page::Help:
         title="Keyboard help"; body="Home: Z / C or Left / Right, then Enter\nLists: F / X or Up / Down\nFn+H: help   Esc: back\nHold Esc on home to quit."; break;

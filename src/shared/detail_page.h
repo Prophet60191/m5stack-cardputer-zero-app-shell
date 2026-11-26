@@ -5,14 +5,14 @@
 
 namespace cp0_ui {
 
-// Read-only detail: only the body scrolls, and the position cue appears
+// Detail with a fixed title and optional action hint: only the body scrolls. The cue appears
 // only when the wrapped text exceeds the available height.
 class DetailPage {
 public:
     static DetailPage create(lv_obj_t* root, const PageTheme& theme,
-                             const char* title, const char* text, const char* back_hint = "Esc  back") {
+                             const char* title, const char* text, const char* footer_hint = "Esc  back") {
         DetailPage detail;
-        detail.frame_ = PageFrame::create(root, theme, title, back_hint);
+        detail.frame_ = PageFrame::create(root, theme, title, footer_hint);
         auto* body = detail.frame_.body;
         if (!body) return detail;
         lv_obj_remove_flag(body, LV_OBJ_FLAG_SCROLL_ELASTIC);
@@ -35,6 +35,11 @@ public:
         lv_obj_set_style_text_color(label, lv_color_hex(theme.home.text), 0);
         lv_label_set_text(label, text ? text : "");
         return detail;
+    }
+
+    // Change feedback without recreating the page or moving the reading viewport.
+    void set_footer_hint(const char* hint) {
+        if (frame_.footer_label) lv_label_set_text(frame_.footer_label, hint ? hint : "");
     }
 
     void scroll_step(int direction) {

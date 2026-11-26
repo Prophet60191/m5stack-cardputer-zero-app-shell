@@ -64,7 +64,7 @@ public:
     static constexpr int header_height = 23;
     static constexpr int footer_height = 23;
     static constexpr int body_height = HomeMenu::height - header_height - footer_height;
-    lv_obj_t *header{}, *body{}, *footer{};
+    lv_obj_t *header{}, *body{}, *footer{}, *footer_label{};
 
     static PageFrame create(lv_obj_t* root, const PageTheme& theme, const char* title, const char* hint) {
         PageFrame frame;
@@ -98,8 +98,8 @@ public:
         auto* footer_rule = panel(frame.footer);
         lv_obj_set_size(footer_rule, HomeMenu::width, 1);
         fill(footer_rule, theme.home.border);
-        auto* footer_label = text(frame.footer, hint, theme.small, theme.home.muted, 304, 14);
-        lv_obj_set_pos(footer_label, 8, 5);
+        frame.footer_label = text(frame.footer, hint, theme.small, theme.home.muted, 304, 14);
+        lv_obj_set_pos(frame.footer_label, 8, 5);
         return frame;
     }
 };

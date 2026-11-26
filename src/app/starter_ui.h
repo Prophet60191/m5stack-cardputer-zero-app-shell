@@ -16,6 +16,10 @@
 namespace starter {
 using ExampleValues = std::array<std::string,5>;
 inline constexpr std::size_t quantity_field = 1;
+inline constexpr std::size_t scrolling_detail = 4;
+inline constexpr const char* scrolling_footer(bool read) {
+    return read ? "Marked as read    Esc  back" : "1  Mark as read    Esc  back";
+}
 
 
 
@@ -89,6 +93,7 @@ private:
     std::size_t form_index_ = 0, discard_index_ = 0;
     bool saved_feedback_ = false;
     bool show_quantity_error_ = false;
+    bool scrolling_read_ = false;
     uint32_t draft_cursor_{};
     bool quit_armed_{};
 
@@ -184,6 +189,10 @@ private:
         } else if (page == Page::AboutDetail) {
             if (k == LV_KEY_UP || k == 'f' || k == 'F') detail_.scroll_step(-1);
             else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') detail_.scroll_step(1);
+            else if (k == '1' && about_index_ == scrolling_detail && !scrolling_read_) {
+                scrolling_read_ = true;
+                detail_.set_footer_hint(scrolling_footer(scrolling_read_));
+            }
         } else if (page == Page::Start) {
             if (k == LV_KEY_UP || k == 'f' || k == 'F') form_list_.move(-1);
             else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') form_list_.move(1);
