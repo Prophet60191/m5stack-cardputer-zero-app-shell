@@ -12,7 +12,7 @@ namespace cp0_ui {
 
 struct PageTheme {
     HomeMenuPalette home;
-    uint32_t selected_fill, selected_accent, error_text;
+    uint32_t selected_fill, error_text;
     const lv_font_t *small, *body, *title;
 };
 
@@ -20,7 +20,7 @@ inline PageTheme theme_for(bool dark) {
     return {
         dark ? HomeMenuPalette{0x121214,0x111111,0xEDEBE7,0xFFAF32,0xA6A8AF,0x33353B}
              : HomeMenuPalette{0xFFFFFF,0xF7F7F8,0x1F2225,0x9B6008,0x555A5F,0xDEDFE3},
-        dark ? 0x30291Fu : 0xFFF2DCu, dark ? 0xF6AC36u : 0x9A5B00u,
+        dark ? 0x252428u : 0xF1F1F2u,
         dark ? 0xFF9B93u : 0x9D2727u,
         &lv_font_montserrat_10, &lv_font_montserrat_12, &lv_font_montserrat_16
     };
@@ -143,8 +143,8 @@ public:
             lv_obj_set_size(row.panel, width, list.row_height());
             lv_obj_set_style_radius(row.panel, 6, 0);
             row.stripe = panel(row.panel);
-            lv_obj_set_size(row.stripe, 3, stripe_height(list.row_height()));
-            lv_obj_set_pos(row.stripe, 0, 5);
+            lv_obj_set_size(row.stripe, 3, list.row_height());
+            lv_obj_set_pos(row.stripe, 0, 0);
             lv_obj_set_style_radius(row.stripe, 1, 0);
             row.name = text(row.panel, "", &lv_font_montserrat_14, theme.home.text, explain ? 252 : 148, 18);
             lv_obj_set_pos(row.name, explain ? 11 : 8, explain ? 3 : 4);
@@ -223,12 +223,10 @@ private:
         return row_height() + (static_cast<int>(visible_rows()) - 1) * row_step();
     }
 
-    static int stripe_height(int row_height) { return std::min(24, row_height - 10); }
-
     void draw() {
         if (!window_) return;
         using namespace page_detail;
-        const auto accent = theme_.selected_accent;
+        const auto accent = theme_.home.accent;
         int setting_y = 5;
         for (std::size_t i = 0; i < visible_rows(); ++i) {
             const auto& row = rows_[i];
@@ -244,7 +242,7 @@ private:
                 const int height = expanded ? 36 : row_height();
                 lv_obj_set_y(row.panel, setting_y);
                 lv_obj_set_height(row.panel, height);
-                lv_obj_set_height(row.stripe, stripe_height(height));
+                lv_obj_set_height(row.stripe, height);
                 setting_y += height + 2;
                 if (expanded) {
                     lv_obj_remove_flag(row.helper, LV_OBJ_FLAG_HIDDEN);

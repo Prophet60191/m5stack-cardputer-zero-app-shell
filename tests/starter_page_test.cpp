@@ -12,9 +12,9 @@ void expect_highlight(lv_obj_t* row, const cp0_ui::PageTheme& theme, bool select
     expect(lv_obj_has_flag(stripe, LV_OBJ_FLAG_HIDDEN) != selected);
     if (selected) {
         expect(lv_color_eq(lv_obj_get_style_bg_color(row, LV_PART_MAIN), lv_color_hex(theme.selected_fill)));
-        expect(lv_color_eq(lv_obj_get_style_bg_color(stripe, LV_PART_MAIN), lv_color_hex(theme.selected_accent)));
-        expect(lv_obj_get_width(stripe) == 3 && lv_obj_get_y(stripe) == 5);
-        expect(lv_obj_get_height(stripe) == std::min(24, lv_obj_get_height(row) - 10));
+        expect(lv_color_eq(lv_obj_get_style_bg_color(stripe, LV_PART_MAIN), lv_color_hex(theme.home.accent)));
+        expect(lv_obj_get_width(stripe) == 3 && lv_obj_get_y(stripe) == 0);
+        expect(lv_obj_get_height(stripe) == lv_obj_get_height(row));
     }
 }
 }
@@ -28,8 +28,8 @@ int main() {
     };
     for (bool dark : {false,true}) {
         const auto theme = cp0_ui::theme_for(dark);
-        expect(theme.selected_fill == (dark ? 0x30291Fu : 0xFFF2DCu));
-        expect(theme.selected_accent == (dark ? 0xF6AC36u : 0x9A5B00u));
+        expect(theme.selected_fill == (dark ? 0x252428u : 0xF1F1F2u));
+        expect(theme.home.accent == (dark ? 0xFFAF32u : 0x9B6008u));
         expect(theme.small == &lv_font_montserrat_10 && theme.body == &lv_font_montserrat_12
                && theme.title == &lv_font_montserrat_16);
         for (auto style : {cp0_ui::RowStyle::Explanation,cp0_ui::RowStyle::Setting}) {

@@ -52,6 +52,10 @@ int main() {
         const auto title = [&] { return label(child(child(root, 0), 0)); };
 
         press(LV_KEY_ENTER); // Start form
+        const auto first_row = [&] { return child(child(child(root, 1), 0), 0); };
+        auto* start_row = first_row();
+        const auto start_fill = lv_obj_get_style_bg_color(start_row, LV_PART_MAIN);
+        const auto start_stripe = lv_obj_get_style_bg_color(child(start_row, 0), LV_PART_MAIN);
         press(LV_KEY_DOWN);
         press(LV_KEY_DOWN);
         press(LV_KEY_ENTER); // Category editor
@@ -131,6 +135,15 @@ int main() {
         press(LV_KEY_LEFT);
         press(LV_KEY_ENTER); // About.
         expect(title() == "About", "About menu opens");
+        lv_obj_update_layout(root);
+        auto* about_row = first_row();
+        auto* about_stripe = child(about_row, 0);
+        expect(lv_color_eq(lv_obj_get_style_bg_color(about_row, LV_PART_MAIN), start_fill),
+               "About uses the Start selected-row fill");
+        expect(lv_color_eq(lv_obj_get_style_bg_color(about_stripe, LV_PART_MAIN), start_stripe) &&
+                   lv_obj_get_y(about_stripe) == 0 &&
+                   lv_obj_get_height(about_stripe) == lv_obj_get_height(about_row),
+               "About uses the Start full-height stripe");
         press(LV_KEY_ENTER); // Platform is short.
         auto* body = child(root, 1);
         lv_obj_update_layout(root);
