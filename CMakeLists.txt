@@ -641,6 +641,10 @@ if(BUILD_TESTING)
     target_include_directories(starter_navigation_test PRIVATE src/app)
     add_test(NAME starter_navigation COMMAND starter_navigation_test)
 
+    add_executable(starter_form_test tests/starter_form_test.cpp)
+    target_include_directories(starter_form_test PRIVATE src/shared src/app)
+    add_test(NAME starter_form COMMAND starter_form_test)
+
     add_executable(starter_page_test tests/starter_page_test.cpp)
     target_include_directories(starter_page_test PRIVATE src/shared)
     target_link_libraries(starter_page_test PRIVATE lvgl)

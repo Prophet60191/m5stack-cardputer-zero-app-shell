@@ -3,7 +3,7 @@
 #include <cstddef>
 
 namespace starter {
-enum class Page { Home, Start, Settings, About, Help, EditLabel, AboutDetail };
+enum class Page { Home, Start, Settings, About, Help, EditLabel, AboutDetail, ConfirmDiscard };
 class Navigation {
 public:
     static constexpr std::size_t menu_count = 3;
@@ -20,6 +20,7 @@ public:
     }
     void show_about_detail() { if (page_ == Page::About) page_ = Page::AboutDetail; }
     void edit_label() { if (page_ == Page::Start) page_ = Page::EditLabel; }
+    void confirm_discard() { if (page_ == Page::Start) page_ = Page::ConfirmDiscard; }
     void help() {
         if (page_ == Page::Help) { back(); return; }
         from_help_ = page_;
@@ -27,7 +28,7 @@ public:
     }
     void back() {
         if (page_ == Page::Help) page_ = from_help_;
-        else if (page_ == Page::EditLabel) page_ = Page::Start;
+        else if (page_ == Page::EditLabel || page_ == Page::ConfirmDiscard) page_ = Page::Start;
         else if (page_ == Page::AboutDetail) page_ = Page::About;
         else page_ = Page::Home;
     }

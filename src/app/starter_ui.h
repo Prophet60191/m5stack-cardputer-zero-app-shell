@@ -2,11 +2,13 @@
 #pragma once
 #include "starter_navigation.h"
 #include "../shared/page_shell.h"
+#include "../shared/form_draft.h"
 #include "base_viewmodel.h"
 #include "device_status.h"
 #include "linux_input.h"
 #include "screenshot_service.h"
 #include "theme.h"
+#include <array>
 #include <string>
 
 namespace starter {
@@ -40,6 +42,12 @@ inline constexpr const char* about_details[] = {
     "Read the App Guide for setup, design choices and troubleshooting."
 };
 static_assert(sizeof(about_labels)==sizeof(about_details));
+// Local, synthetic form values. They demonstrate the interaction contract,
+// not what fields or durable storage a real app must use.
+inline constexpr const char* form_fields[]{"Label","Quantity","Category","Reference","Note"};
+inline constexpr const char* editor_titles[]{"Edit label","Edit quantity","Edit category","Edit reference","Edit note"};
+using ExampleValues = std::array<std::string,5>;
+
 
 
 class Ui {
@@ -70,13 +78,16 @@ private:
     viewmodel::BaseViewModel& vm_;
     Navigation nav_;
     cp0_ui::HomeMenu home_;
-    cp0_ui::ScrollList about_list_, settings_list_;
+    cp0_ui::ScrollList about_list_, settings_list_, form_list_, discard_list_;
     std::size_t about_index_ = 0, settings_index_ = 0;
     lv_obj_t* root_{};
     lv_timer_t* battery_timer_{};
     int battery_ = -1;
     lv_obj_t* editor_{};
-    std::string saved_label_, draft_label_;
+    cp0_ui::FormDraft<ExampleValues> form_{ExampleValues{"Example","1","","",""}};
+    std::string field_buffer_;
+    std::size_t form_index_ = 0, discard_index_ = 0;
+    bool saved_feedback_ = false;
     uint32_t draft_cursor_{};
     bool quit_armed_{};
 
@@ -96,7 +107,7 @@ private:
         return static_cast<Ui*>(data)->key(key, held);
     }
     void keep_draft() {
-        draft_label_ = lv_textarea_get_text(editor_);
+        field_buffer_ = lv_textarea_get_text(editor_);
         draft_cursor_ = lv_textarea_get_cursor_pos(editor_);
     }
     bool key(uint32_t k, bool held) {
@@ -114,12 +125,18 @@ private:
         }
         if (k == LV_KEY_ESC) {
             quit_armed_ = page == Page::Home;
-            if (page == Page::EditLabel) { draft_label_.clear(); draft_cursor_ = 0; }
-            nav_.back(); render(); return true;
+            if (page == Page::EditLabel) { field_buffer_.clear(); draft_cursor_ = 0; }
+            if (page == Page::Start && form_.dirty()) {
+                discard_index_ = 0; // Returning to edit is always the default.
+                nav_.confirm_discard();
+            } else {
+                nav_.back();
+            }
+            render(); return true;
         }
         if (page == Page::EditLabel) {
             if (k == LV_KEY_ENTER) {
-                keep_draft(); saved_label_ = draft_label_;
+                keep_draft(); form_.draft()[form_index_] = field_buffer_; saved_feedback_ = false;
                 nav_.back(); render(); return true;
             }
             // Keep global non-text controls and focus cycling out of the draft.
@@ -146,10 +163,30 @@ private:
             else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') about_list_.move(1);
             else if (select) { nav_.show_about_detail(); render(); return true; }
             about_index_ = about_list_.selected();
-        } else if (page == Page::Start && select) {
-            draft_label_ = saved_label_;
-            draft_cursor_ = LV_TEXTAREA_CURSOR_LAST;
-            nav_.edit_label(); render();
+        } else if (page == Page::Start) {
+            if (k == LV_KEY_UP || k == 'f' || k == 'F') form_list_.move(-1);
+            else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') form_list_.move(1);
+            form_index_ = form_list_.selected();
+            if (k == '1') {
+                // Demo storage is session-only. A real app validates and writes
+                // successfully before it calls mark_saved.
+                form_.mark_saved(); saved_feedback_ = true; render();
+            } else if (select) {
+                field_buffer_ = form_.draft()[form_index_];
+                draft_cursor_ = LV_TEXTAREA_CURSOR_LAST;
+                nav_.edit_label(); render();
+            }
+        } else if (page == Page::ConfirmDiscard) {
+            if (k == LV_KEY_UP || k == 'f' || k == 'F') discard_list_.move(-1);
+            else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') discard_list_.move(1);
+            discard_index_ = discard_list_.selected();
+            if (k == LV_KEY_ENTER) {
+                nav_.back(); // Keep editing.
+                if (discard_index_ == 1) {
+                    form_.discard(); saved_feedback_ = false; nav_.back();
+                }
+                render();
+            }
         }
         return true;
     }
@@ -172,6 +209,8 @@ private:
         home_ = {};
         about_list_ = {};
         settings_list_ = {};
+        form_list_ = {};
+        discard_list_ = {};
         if (editor_) {
             if (auto* group = lv_group_get_default()) lv_group_set_editing(group, false);
             editor_ = nullptr;
@@ -186,14 +225,31 @@ private:
             update_home(0);
             return;
         }
-        std::string text;
         const char *title="", *body="", *footer="Esc  back";
         switch (nav_.page()) {
-        case Page::Start:
-            title="Start";
-            text = saved_label_.empty() ? "Try a short label. It is kept only for this run."
-                                        : "Label: " + saved_label_;
-            body=text.c_str(); footer="Enter  edit label    Esc  back"; break;
+        case Page::Start: {
+            const char* status = form_.dirty() ? "Example form (unsaved)" :
+                                 saved_feedback_ ? "Example form (saved for this run)" : "Example form";
+            const auto frame = cp0_ui::PageFrame::create(root_, theme, status,
+                "F / X  move    Enter  edit    1  save form    Esc  back");
+            std::array<cp0_ui::ListItem,5> fields;
+            for (std::size_t i=0; i<fields.size(); ++i)
+                fields[i] = {form_fields[i], form_.draft()[i].empty() ? "Not set" : form_.draft()[i]};
+            form_list_=cp0_ui::ScrollList::create(frame.body,theme,cp0_ui::RowStyle::Setting,fields.data(),fields.size());
+            form_list_.select(form_index_);
+            return;
+        }
+        case Page::ConfirmDiscard: {
+            const auto frame=cp0_ui::PageFrame::create(root_,theme,"Leave without saving?",
+                "F / X  choose    Enter  confirm    Esc  keep editing");
+            const cp0_ui::ListItem options[]{
+                {"Keep editing", "Return to the form"},
+                {"Discard changes", "Restore the last saved values"}
+            };
+            discard_list_=cp0_ui::ScrollList::create(frame.body,theme,cp0_ui::RowStyle::Explanation,options,2);
+            discard_list_.select(discard_index_);
+            return;
+        }
         case Page::Settings: {
             const auto frame = cp0_ui::PageFrame::create(root_, theme, "Settings", "F / X  move    Enter  change    Esc  back");
             const cp0_ui::ListItem options[]{
@@ -215,13 +271,14 @@ private:
         case Page::Help:
             title="Keyboard help"; body="Home: Z / C or Left / Right, then Enter\nLists: F / X or Up / Down\nFn+H: help   Esc: back\nHold Esc on home to quit."; break;
         case Page::EditLabel: {
-            const auto frame = cp0_ui::PageFrame::create(root_, theme, "Edit label", "Enter  keep    Esc  cancel    Fn+H  help");
+            const auto frame = cp0_ui::PageFrame::create(root_, theme, editor_titles[form_index_], "Enter  keep field    Esc  cancel edit    Fn+H  help");
             editor_ = lv_textarea_create(frame.body);
             lv_obj_set_pos(editor_, 8, 20);
             lv_obj_set_size(editor_, 304, 40);
             lv_textarea_set_one_line(editor_, true);
-            lv_textarea_set_max_length(editor_, 32);
-            lv_textarea_set_placeholder_text(editor_, "Type a short label");
+            lv_textarea_set_max_length(editor_, form_index_ == 1 ? 3 : 32);
+            if (form_index_ == 1) lv_textarea_set_accepted_chars(editor_, "0123456789");
+            lv_textarea_set_placeholder_text(editor_, form_index_ == 1 ? "Type digits" : "Type a short value");
             lv_obj_set_style_text_font(editor_, theme.body, 0);
             lv_obj_set_style_text_color(editor_, lv_color_hex(palette.text), 0);
             lv_obj_set_style_bg_color(editor_, lv_color_hex(palette.bar), 0);
@@ -233,7 +290,7 @@ private:
             lv_obj_set_style_text_color(editor_, lv_color_hex(palette.muted), LV_PART_TEXTAREA_PLACEHOLDER);
             lv_obj_set_style_bg_color(editor_, lv_color_hex(palette.accent), LV_PART_CURSOR);
             lv_obj_set_style_bg_opa(editor_, LV_OPA_COVER, LV_PART_CURSOR);
-            lv_textarea_set_text(editor_, draft_label_.c_str());
+            lv_textarea_set_text(editor_, field_buffer_.c_str());
             lv_textarea_set_cursor_pos(editor_, draft_cursor_);
             if (auto* group = lv_group_get_default()) {
                 if (lv_obj_get_group(editor_) != group) lv_group_add_obj(group, editor_);
