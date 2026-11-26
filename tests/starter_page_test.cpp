@@ -10,35 +10,54 @@ int main() {
     lv_init();
     auto* display = lv_display_create(320,170);
     expect(display != nullptr);
-    const char* labels[]{"One","Two","Three","Four","Five","Six","Seven"};
+    const cp0_ui::ListItem items[]{
+        {"One","one value",true},{"Two","two value"},{"Three","three value"},
+        {"Four","four value"},{"Five","five value"},{"Six","six value"},{"Seven","seven value"}
+    };
     for (bool dark : {false,true}) {
         const auto theme = cp0_ui::theme_for(dark);
-        expect(theme.small == &lv_font_montserrat_10 && theme.body == &lv_font_montserrat_12 && theme.title == &lv_font_montserrat_16);
-        for (std::size_t count : {0u,4u,5u,7u}) {
-            auto* root=lv_obj_create(lv_screen_active());
-            lv_obj_remove_style_all(root);
-            lv_obj_set_size(root,320,170);
-            const auto frame=cp0_ui::PageFrame::create(root,theme,"Title","F / X  move");
-            auto list=cp0_ui::ScrollList::create(frame.body,theme,labels,count);
-            lv_obj_update_layout(root);
-            expect(lv_obj_get_y(frame.body)==23 && lv_obj_get_height(frame.body)==124);
-            expect(lv_obj_get_y(frame.footer)==147);
-            auto* window=lv_obj_get_child(frame.body,0);
-            expect(lv_obj_get_child_count(window)==(count>4 ? 5u : 4u));
-            list.move(-1);
-            expect(list.selected()==(count ? count-1 : 0));
-            if(count) {
-                const auto row_slot=count>=4 ? 3 : count-1;
-                auto* row=lv_obj_get_child(window,static_cast<int32_t>(row_slot));
-                expect(!lv_obj_has_flag(row,LV_OBJ_FLAG_HIDDEN));
-                expect(!lv_obj_has_flag(lv_obj_get_child(row,0),LV_OBJ_FLAG_HIDDEN));
-                expect(std::strcmp(lv_label_get_text(lv_obj_get_child(row,1)),labels[count-1])==0);
+        expect(theme.small == &lv_font_montserrat_10 && theme.body == &lv_font_montserrat_12
+               && theme.title == &lv_font_montserrat_16);
+        for (auto style : {cp0_ui::RowStyle::Explanation,cp0_ui::RowStyle::Setting}) {
+            const bool explain=style==cp0_ui::RowStyle::Explanation;
+            const auto slots=explain ? 3u : 4u;
+            for (auto count : {0u,slots,slots+1,7u}) {
+                auto* root=lv_obj_create(lv_screen_active());
+                lv_obj_remove_style_all(root);
+                lv_obj_set_size(root,320,170);
+                const auto frame=cp0_ui::PageFrame::create(root,theme,"Title","F / X  move");
+                auto list=cp0_ui::ScrollList::create(frame.body,theme,style,items,count);
+                lv_obj_update_layout(root);
+                expect(lv_obj_get_y(frame.body)==23 && lv_obj_get_height(frame.body)==124);
+                expect(lv_obj_get_y(frame.footer)==147);
+                expect(list.visible_rows()==slots && list.has_overflow()==(count>slots));
+                auto* window=lv_obj_get_child(frame.body,0);
+                expect(lv_obj_get_child_count(window)==slots+(count>slots ? 1u : 0u));
+                if (count) {
+                    auto* row=lv_obj_get_child(window,0);
+                    auto* subtitle=lv_obj_get_child(row,2);
+                    expect(lv_obj_get_width(row)==(explain||count>slots ? 292 : 304));
+                    expect(lv_obj_get_height(row)==(explain ? 37 : 24));
+                    expect(std::strcmp(lv_label_get_text(subtitle),"one value")==0);
+                    expect(lv_obj_get_style_text_align(subtitle,LV_PART_MAIN)==(explain?LV_TEXT_ALIGN_LEFT:LV_TEXT_ALIGN_RIGHT));
+                    expect(lv_obj_get_style_text_font(subtitle,LV_PART_MAIN)==(explain?theme.small:&lv_font_montserrat_14));
+                    expect(lv_obj_has_flag(lv_obj_get_child(row,3),LV_OBJ_FLAG_HIDDEN)!=explain);
+                }
+                list.move(-1);
+                expect(list.selected()==(count ? count-1 : 0));
+                if(count) {
+                    auto* row=lv_obj_get_child(window,static_cast<int32_t>(slots-1));
+                    expect(!lv_obj_has_flag(row,LV_OBJ_FLAG_HIDDEN));
+                    expect(!lv_obj_has_flag(lv_obj_get_child(row,0),LV_OBJ_FLAG_HIDDEN));
+                    expect(std::strcmp(lv_label_get_text(lv_obj_get_child(row,1)),items[count-1].title.c_str())==0);
+                    expect(lv_obj_has_flag(lv_obj_get_child(row,3),LV_OBJ_FLAG_HIDDEN));
+                }
+                list.move(1);
+                expect(list.selected()==0);
+                list.set_theme(cp0_ui::theme_for(!dark));
+                expect(lv_obj_get_y(frame.footer)==147);
+                lv_obj_delete(root);
             }
-            list.move(1);
-            expect(list.selected()==0);
-            list.set_theme(cp0_ui::theme_for(!dark));
-            expect(lv_obj_get_y(frame.footer)==147);
-            lv_obj_delete(root);
         }
     }
     lv_display_delete(display);

@@ -20,6 +20,16 @@ static_assert(sizeof(items) / sizeof(items[0]) == Navigation::menu_count);
 inline constexpr const char* about_labels[] = {
     "Platform", "Home menu", "Keyboard", "Theme", "Scrolling", "Package identity", "Next steps"
 };
+inline const cp0_ui::ListItem about_items[] = {
+    {"Platform","Official Template foundation",true},
+    {"Home menu","The optional NFC-style carousel",true},
+    {"Keyboard","Navigation and typing stay separate",true},
+    {"Theme","Shared light and dark roles",true},
+    {"Scrolling","See how lists handle overflow",true},
+    {"Package identity","Give your app a unique ID",true},
+    {"Next steps","Continue with the App Guide",true},
+};
+static_assert(sizeof(about_items)/sizeof(*about_items)==sizeof(about_labels)/sizeof(*about_labels));
 inline constexpr const char* about_details[] = {
     "Built on the official Cardputer Zero C++/LVGL Template.",
     "The carousel is a reusable example, not a requirement.",
@@ -60,8 +70,8 @@ private:
     viewmodel::BaseViewModel& vm_;
     Navigation nav_;
     cp0_ui::HomeMenu home_;
-    cp0_ui::ScrollList about_list_;
-    std::size_t about_index_ = 0;
+    cp0_ui::ScrollList about_list_, settings_list_;
+    std::size_t about_index_ = 0, settings_index_ = 0;
     lv_obj_t* root_{};
     lv_timer_t* battery_timer_{};
     int battery_ = -1;
@@ -122,10 +132,15 @@ private:
             if (k == LV_KEY_LEFT || k == 'Z' || k == 'z') { nav_.move(-1); update_home(-1); }
             else if (k == LV_KEY_RIGHT || k == 'C' || k == 'c') { nav_.move(1); update_home(1); }
             else if (select) { nav_.open(); render(); }
-        } else if (page == Page::Settings && select) {
-            vm_.set_dark_mode(!vm_.is_dark_mode());
-            view::apply_lvgl_theme(lv_obj_get_display(root_), vm_.is_dark_mode(), cp0_ui::theme_for(vm_.is_dark_mode()).body);
-            render();
+        } else if (page == Page::Settings) {
+            if (k == LV_KEY_UP || k == 'f' || k == 'F') settings_list_.move(-1);
+            else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') settings_list_.move(1);
+            settings_index_ = settings_list_.selected();
+            if (select && settings_index_ == 0) {
+                vm_.set_dark_mode(!vm_.is_dark_mode());
+                view::apply_lvgl_theme(lv_obj_get_display(root_), vm_.is_dark_mode(), cp0_ui::theme_for(vm_.is_dark_mode()).body);
+                render();
+            }
         } else if (page == Page::About) {
             if (k == LV_KEY_UP || k == 'f' || k == 'F') about_list_.move(-1);
             else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') about_list_.move(1);
@@ -156,6 +171,7 @@ private:
     void render() {
         home_ = {};
         about_list_ = {};
+        settings_list_ = {};
         if (editor_) {
             if (auto* group = lv_group_get_default()) lv_group_set_editing(group, false);
             editor_ = nullptr;
@@ -178,13 +194,19 @@ private:
             text = saved_label_.empty() ? "Try a short label. It is kept only for this run."
                                         : "Label: " + saved_label_;
             body=text.c_str(); footer="Enter  edit label    Esc  back"; break;
-        case Page::Settings:
-            title="Settings";
-            body=vm_.is_dark_mode() ? "Appearance: dark" : "Appearance: light";
-            footer="Enter  change theme    Esc  back"; break;
+        case Page::Settings: {
+            const auto frame = cp0_ui::PageFrame::create(root_, theme, "Settings", "F / X  move    Enter  change    Esc  back");
+            const cp0_ui::ListItem options[]{
+                {"Appearance",vm_.is_dark_mode() ? "Dark" : "Light"},
+                {"App version",STARTER_VERSION}
+            };
+            settings_list_ = cp0_ui::ScrollList::create(frame.body, theme, cp0_ui::RowStyle::Setting, options, 2);
+            settings_list_.select(settings_index_);
+            return;
+        }
         case Page::About: {
             const auto frame = cp0_ui::PageFrame::create(root_, theme, "About", "F / X  move    Enter  open    Esc  back");
-            about_list_ = cp0_ui::ScrollList::create(frame.body, theme, about_labels, sizeof(about_labels)/sizeof(*about_labels));
+            about_list_ = cp0_ui::ScrollList::create(frame.body, theme, cp0_ui::RowStyle::Explanation, about_items, sizeof(about_items)/sizeof(*about_items));
             about_list_.select(about_index_);
             return;
         }
