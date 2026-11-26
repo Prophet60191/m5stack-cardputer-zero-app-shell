@@ -9,6 +9,7 @@
 #include "screenshot_service.h"
 #include "theme.h"
 #include <array>
+#include <iosfwd>
 #include <string>
 
 namespace starter {
@@ -45,6 +46,10 @@ public:
                 lv_obj_scroll_to_y(body, body_scroll, LV_ANIM_OFF);
         }
     }
+#if USE_DESKTOP
+    void save_preview(std::ostream&) const;
+    bool restore_preview(std::istream&);
+#endif
     explicit Ui(viewmodel::BaseViewModel& view_model) : vm_(view_model) {
         root_ = lv_obj_create(lv_screen_active());
         lv_obj_remove_style_all(root_);
@@ -85,7 +90,7 @@ private:
     uint32_t draft_cursor_{};
     bool quit_armed_{};
 
-    cp0_ui::ScrollList* active_list() {
+    const cp0_ui::ScrollList* active_list() const {
         switch (nav_.page()) {
         case Page::Start: return &form_list_;
         case Page::Settings: return &settings_list_;
@@ -93,6 +98,9 @@ private:
         case Page::ConfirmDiscard: return &discard_list_;
         default: return nullptr;
         }
+    }
+    cp0_ui::ScrollList* active_list() {
+        return const_cast<cp0_ui::ScrollList*>(static_cast<const Ui&>(*this).active_list());
     }
 
     static bool is_editing(void* data) {

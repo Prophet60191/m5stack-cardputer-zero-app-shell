@@ -28,7 +28,7 @@ class WatchTests(unittest.TestCase):
             builds = 0
             operation = iter(operations)
 
-            def launch(manifest, request_file):
+            def launch(manifest, request_file, checkpoint):
                 nonlocal request
                 request = request_file
                 return process, None
@@ -85,6 +85,16 @@ class WatchTests(unittest.TestCase):
                     self.assertEqual(result, code if code >= 0 else 128 - code)
                     self.assertEqual(messages.count("Preview opened."), 1)
                     self.assertFalse(any(m.startswith("Layout change sent") for m in messages))
+
+    def test_duplicate_watch_cannot_acquire_the_same_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "watch.lock"
+            with watcher.preview_lock(path):
+                with self.assertRaises(watcher.PreviewAlreadyRunning):
+                    with watcher.preview_lock(path):
+                        self.fail("duplicate watch obtained the lock")
+            with watcher.preview_lock(path):
+                pass
 
     def test_non_hot_reload_platform_leaves_window_open(self):
         code, messages = self.exercise(["layout"], modules=False)

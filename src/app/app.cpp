@@ -22,6 +22,7 @@
 
 #if USE_DESKTOP
 #include "desktop_simulator_frame.h"
+#include "../preview/session_checkpoint.h"
 #endif
 #ifdef CP0_LIVE_LAYOUT
 #include "../preview/live_layout.h"
@@ -196,6 +197,10 @@ int Application::run() {
     std::optional<starter::LiveLayout> live_layout;
 #endif
     starter::Ui starter_ui(view_model);
+#if USE_DESKTOP
+    starter::SessionCheckpoint checkpoint(starter_ui);
+    auto checkpoint_tick = lv_tick_get();
+#endif
 #ifdef CP0_LIVE_LAYOUT
     live_layout.emplace(starter_ui);
 #endif
@@ -221,9 +226,19 @@ int Application::run() {
         live_layout->poll();
 #endif
         lv_timer_handler();
+#if USE_DESKTOP
+        const auto tick = lv_tick_get();
+        if (tick - checkpoint_tick >= 250) {
+            checkpoint.save_if_changed();
+            checkpoint_tick = tick;
+        }
+#endif
         lv_delay_ms(5);
     }
 
+#if USE_DESKTOP
+    checkpoint.save_if_changed();
+#endif
     if (quit_observer) {
         lv_observer_remove(quit_observer);
     }

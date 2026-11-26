@@ -2,6 +2,7 @@
 """Watch a desktop build and refresh its layout in the same window."""
 
 import argparse
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import shutil
@@ -45,7 +46,7 @@ def stop(process):
         process.wait()
 
 
-def launch(manifest, request=None):
+def launch(manifest, request=None, checkpoint=None):
     binary = Path(manifest.read_text(encoding="utf-8").strip())
     stage = None
     try:
@@ -60,6 +61,8 @@ def launch(manifest, request=None):
         env = dict(os.environ)
         if request is not None:
             env["CP0_PREVIEW_LAYOUT"] = str(request)
+        if checkpoint is not None:
+            env["CP0_PREVIEW_SESSION"] = str(checkpoint)
         return subprocess.Popen([str(binary)], cwd=ROOT, env=env), stage
     except BaseException:
         if stage is not None:
@@ -79,7 +82,7 @@ def preview_exited(code):
     return code if code > 0 else 128 - code
 
 
-def watch(build, config):
+def watch(build, config, checkpoint=None):
     manifest = build / f"simulator-{config}.txt"
     module_manifest = build / f"simulator-layout-{config}.txt"
     process = stage = None
@@ -123,7 +126,7 @@ def watch(build, config):
                 host_now = {p: v for p, v in current.items() if p != LIVE_LAYOUT}
                 if process is None:
                     request.unlink(missing_ok=True)
-                    process, stage = launch(manifest, request if module_manifest.is_file() else None)
+                    process, stage = launch(manifest, request if module_manifest.is_file() else None, checkpoint)
                     host_sources = host_now
                     report("Preview opened.")
                 elif not module_manifest.is_file():
@@ -153,10 +156,34 @@ def watch(build, config):
         work.cleanup()
 
 
+class PreviewAlreadyRunning(Exception):
+    pass
+
+
+@contextmanager
+def preview_lock(path):
+    # The OS releases the lock on exit, even if a watcher crashes. A lock file
+    # left on disk is not itself evidence that a preview is still running.
+    with path.open("a+b") as lock:
+        lock.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise PreviewAlreadyRunning from error
+        yield
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build_dir", type=Path, help="configured CMake desktop build directory")
     parser.add_argument("--config", choices=("Debug", "Release"), default="Debug")
+    parser.add_argument("--fresh", action="store_true",
+                        help="start at Home and forget the local preview checkpoint")
     args = parser.parse_args()
     build = args.build_dir.resolve()
     if not (build / "CMakeCache.txt").is_file():
@@ -166,7 +193,18 @@ def main():
     settings = (build / "CMakeCache.txt").read_text(encoding="utf-8").splitlines()
     if "USE_DESKTOP:BOOL=OFF" in settings:
         parser.error("watch mode requires a desktop build (USE_DESKTOP=ON)")
-    return watch(build, args.config)
+    try:
+        local = build / ".preview"
+        local.mkdir(mode=0o700, exist_ok=True)
+        with preview_lock(local / "watch.lock"):
+            checkpoint = local / "session.txt"
+            if args.fresh:
+                checkpoint.unlink(missing_ok=True)
+            return watch(build, args.config, checkpoint)
+    except PreviewAlreadyRunning:
+        parser.error("there is already a watch preview for this build; keep using its window")
+    except OSError as error:
+        parser.error(f"could not prepare local preview state: {error}")
 
 
 if __name__ == "__main__":

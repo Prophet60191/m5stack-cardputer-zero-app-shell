@@ -2,6 +2,7 @@
 #include "starter_ui.h"
 #include <cstdio>
 #include <cstdlib>
+#include <sstream>
 #include <string_view>
 
 namespace {
@@ -108,6 +109,23 @@ int main() {
         expect(lv_obj_has_flag(corrected, LV_OBJ_FLAG_HIDDEN), "error clears once corrected");
         press('1');
         expect(title() == "Example form (saved for this run)", "corrected form saves");
+
+        press(LV_KEY_ENTER);
+        lv_textarea_set_text(editor(), "42");
+        lv_textarea_set_cursor_pos(editor(), 1);
+        std::stringstream checkpoint;
+        ui.save_preview(checkpoint);
+        press(LV_KEY_ESC);
+        press(LV_KEY_ESC);
+        expect(ui.restore_preview(checkpoint), "checkpoint restores");
+        expect(title() == "Edit quantity", "checkpoint returns to the open editor");
+        expect(std::string_view(lv_textarea_get_text(editor())) == "42", "checkpoint restores draft");
+        expect(lv_textarea_get_cursor_pos(editor()) == 1, "checkpoint restores caret");
+        press(LV_KEY_ESC);
+        expect(title() == "Example form (saved for this run)", "checkpoint keeps saved state separate");
+        std::stringstream bad("CP0_PREVIEW_1\n99 0 0 0 0 0 0 0 0 0 0\n");
+        expect(!ui.restore_preview(bad), "invalid checkpoint is not applied");
+        expect(title() == "Example form (saved for this run)", "bad checkpoint leaves UI alone");
     }
     lv_group_delete(group);
     lv_display_delete(display);
