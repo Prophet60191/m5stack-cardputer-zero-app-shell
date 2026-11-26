@@ -13,6 +13,7 @@
 
 namespace starter {
 using ExampleValues = std::array<std::string,5>;
+inline constexpr std::size_t quantity_field = 1;
 
 
 
@@ -80,6 +81,7 @@ private:
     std::string field_buffer_;
     std::size_t form_index_ = 0, discard_index_ = 0;
     bool saved_feedback_ = false;
+    bool show_quantity_error_ = false;
     uint32_t draft_cursor_{};
     bool quit_armed_{};
 
@@ -138,7 +140,10 @@ private:
         }
         if (page == Page::EditLabel) {
             if (k == LV_KEY_ENTER) {
-                keep_draft(); form_.draft()[form_index_] = field_buffer_; saved_feedback_ = false;
+                keep_draft();
+                form_.draft()[form_index_] = field_buffer_;
+                if (form_index_ == quantity_field && !field_buffer_.empty()) show_quantity_error_ = false;
+                saved_feedback_ = false;
                 nav_.back(); render(); return true;
             }
             // Keep global non-text controls and focus cycling out of the draft.
@@ -170,9 +175,17 @@ private:
             else if (k == LV_KEY_DOWN || k == 'x' || k == 'X') form_list_.move(1);
             form_index_ = form_list_.selected();
             if (k == '1') {
-                // Demo storage is session-only. A real app validates and writes
-                // successfully before it calls mark_saved.
-                form_.mark_saved(); saved_feedback_ = true; render();
+                // Demo validation and storage belong to the app. A real app
+                // also has to persist successfully before calling mark_saved.
+                show_quantity_error_ = form_.draft()[quantity_field].empty();
+                if (show_quantity_error_) {
+                    form_index_ = quantity_field;
+                    saved_feedback_ = false;
+                } else {
+                    form_.mark_saved();
+                    saved_feedback_ = true;
+                }
+                render();
             } else if (select) {
                 field_buffer_ = form_.draft()[form_index_];
                 draft_cursor_ = LV_TEXTAREA_CURSOR_LAST;
@@ -185,7 +198,10 @@ private:
             if (k == LV_KEY_ENTER) {
                 nav_.back(); // Keep editing.
                 if (discard_index_ == 1) {
-                    form_.discard(); saved_feedback_ = false; nav_.back();
+                    form_.discard();
+                    show_quantity_error_ = false;
+                    saved_feedback_ = false;
+                    nav_.back();
                 }
                 render();
             }

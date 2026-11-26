@@ -94,6 +94,7 @@ void Ui::render_layout() {
             fields[i] = {form_fields[i], form_.draft()[i].empty() ? "Not set" : form_.draft()[i]};
         // ListItem fields: label, value, whether it opens a detail, optional help.
         fields[2].helper = "Use a short label to group this item.";
+        if (show_quantity_error_) fields[quantity_field].error = "Enter a quantity";
         form_list_=cp0_ui::ScrollList::create(frame.body,theme,cp0_ui::RowStyle::Setting,fields.data(),fields.size());
         form_list_.select(form_index_);
         return;
@@ -135,9 +136,9 @@ void Ui::render_layout() {
         lv_obj_set_pos(editor_, 8, 20);
         lv_obj_set_size(editor_, 304, 40);
         lv_textarea_set_one_line(editor_, true);
-        lv_textarea_set_max_length(editor_, form_index_ == 1 ? 3 : 32);
-        if (form_index_ == 1) lv_textarea_set_accepted_chars(editor_, "0123456789");
-        lv_textarea_set_placeholder_text(editor_, form_index_ == 1 ? "Type digits" : "Type a short value");
+        lv_textarea_set_max_length(editor_, form_index_ == quantity_field ? 3 : 32);
+        if (form_index_ == quantity_field) lv_textarea_set_accepted_chars(editor_, "0123456789");
+        lv_textarea_set_placeholder_text(editor_, form_index_ == quantity_field ? "Type digits" : "Type a short value");
         lv_obj_set_style_text_font(editor_, theme.body, 0);
         lv_obj_set_style_text_color(editor_, lv_color_hex(palette.text), 0);
         lv_obj_set_style_bg_color(editor_, lv_color_hex(palette.bar), 0);

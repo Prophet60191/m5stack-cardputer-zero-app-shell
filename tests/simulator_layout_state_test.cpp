@@ -81,6 +81,33 @@ int main() {
         expect(first_label() == "Quantity", "scroll position preserved");
         press(LV_KEY_ENTER);
         expect(title() == "Edit reference", "selected Reference preserved");
+
+        press(LV_KEY_ESC);
+        press(LV_KEY_UP);
+        press(LV_KEY_UP);
+        press(LV_KEY_ENTER);
+        expect(title() == "Edit quantity", "quantity editor open");
+        lv_textarea_set_text(editor(), "");
+        press(LV_KEY_ENTER);
+        press(LV_KEY_DOWN); // Attempt Save from a different row.
+        press('1');
+        expect(title() == "Example form (unsaved)", "invalid save keeps the draft on the form");
+        auto* list = child(child(root, 1), 0);
+        expect(label(child(child(list, 1), 4)) == "Enter a quantity", "inline error text");
+        expect(label(child(child(list, 2), 2)) == "draft category", "other field retained");
+        press(LV_KEY_ENTER);
+        expect(title() == "Edit quantity", "failed save focuses Quantity");
+        press(LV_KEY_ESC);
+        expect(label(child(child(child(child(root, 1), 0), 1), 4)) == "Enter a quantity",
+               "canceling the editor keeps the error");
+        press(LV_KEY_ENTER);
+        lv_textarea_set_text(editor(), "4");
+        press(LV_KEY_ENTER);
+        expect(title() == "Example form (unsaved)", "correcting a field does not save the form");
+        auto* corrected = child(child(child(child(root, 1), 0), 1), 4);
+        expect(lv_obj_has_flag(corrected, LV_OBJ_FLAG_HIDDEN), "error clears once corrected");
+        press('1');
+        expect(title() == "Example form (saved for this run)", "corrected form saves");
     }
     lv_group_delete(group);
     lv_display_delete(display);
