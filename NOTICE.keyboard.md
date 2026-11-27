@@ -19,3 +19,12 @@ The optional editor, Template integration and additional focus/navigation/poll
 regressions are MIT licensed. LVGL and other linked dependencies retain their
 own notices. The handheld example does not persist field text. Watch mode
 keeps a desktop-only checkpoint in the local build directory.
+
+## Official audio mixer reused for system keys
+
+`src/platform/system_keys/upstream/` contains unmodified M5Stack MIT-licensed
+audio-mixer and PulseAudio client source from CardputerZero/launcher commit
+`d59f15918c473bc61de13b4960d69ce0e7514899`. The per-file notices and MIT license
+are retained; `src/platform/system_keys/upstream.json` records hashes.
+The small app-owned key/worker/UI adapter is MIT and adapts the standalone
+Template input path; it does not replace the official shared runtime.

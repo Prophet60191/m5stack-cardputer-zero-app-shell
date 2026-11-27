@@ -10,6 +10,7 @@
 #include "asset_manager.h"
 #include "logger.h"
 #include "linux_input.h"
+#include "system_keys/bridge.h"
 #include "screenshot_service.h"
 #include "base_viewmodel.h"
 #include "theme.h"
@@ -185,6 +186,7 @@ int Application::run() {
         return 1;
     }
 
+    cp0keys::Bridge system_keys;
     auto* standard_font = assets.load_standard_font(14);
     view::apply_lvgl_theme(display,
                            view_model.is_dark_mode(),

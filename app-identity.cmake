@@ -1,7 +1,7 @@
 # Change these defaults in your own app and configure in a new build folder.
 set(STARTER_PACKAGE_ID "cp0-app-shell" CACHE STRING "Unique Debian and launcher identity")
 set(STARTER_DISPLAY_NAME "App Shell" CACHE STRING "App name shown on screen and in APPLaunch")
-set(STARTER_VERSION "0.1.0" CACHE STRING "Application version")
+set(STARTER_VERSION "0.1.1" CACHE STRING "Application version")
 set(STARTER_MAINTAINER "App Shell Example <example@example.invalid>" CACHE STRING "Debian package maintainer")
 if(NOT STARTER_PACKAGE_ID MATCHES "^[a-z0-9][a-z0-9.-]+$")
     message(FATAL_ERROR "STARTER_PACKAGE_ID must be a Debian-compatible lowercase identifier")

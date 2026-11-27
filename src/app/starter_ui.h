@@ -166,6 +166,10 @@ private:
                 (k >= platform::kSpecialKeyBase && k < platform::kSpecialKeyBase+256)) return true;
             return false;
         }
+        if (k == platform::kKeyPageUp || k == platform::kKeyPageDown) {
+            for (int i=0;i<3;++i) key(k == platform::kKeyPageUp ? LV_KEY_UP : LV_KEY_DOWN, false);
+            return true;
+        }
         const bool select = k == LV_KEY_ENTER || k == '8';
         if (page == Page::Home) {
             if (k == LV_KEY_LEFT || k == 'Z' || k == 'z') { nav_.move(-1); update_home(-1); }

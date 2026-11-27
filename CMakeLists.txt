@@ -708,3 +708,7 @@ if(BUILD_TESTING)
         add_test(NAME starter_keyboard_evdev_regressions COMMAND starter_keyboard_evdev_regressions)
     endif()
 endif()
+
+# Standalone input bridge reusing the official M5Stack mixer backend.
+add_subdirectory(src/platform/system_keys)
+target_link_libraries(${PROJECT_NAME}_platform PUBLIC cp0_system_keys)

@@ -71,11 +71,11 @@ cpack --config build/native/CPackConfig.cmake
 ```
 
 **4. Install on Cardputer Zero.** Copy
-`dist/cp0-app-shell_0.1.0_rev1_arm64.deb` to the handheld. From a terminal
+`dist/cp0-app-shell_0.1.1_rev1_arm64.deb` to the handheld. From a terminal
 there, in the directory holding the file:
 
 ```sh
-sudo apt install ./cp0-app-shell_0.1.0_rev1_arm64.deb
+sudo apt install ./cp0-app-shell_0.1.1_rev1_arm64.deb
 ```
 
 Open **App Shell** from the launcher. To remove the sample:
@@ -114,3 +114,9 @@ Uses the guide's [shared home menu](https://github.com/Prophet60191/m5stack-card
 and LVGL 9.5.0. See [LICENSE](LICENSE), [keyboard attribution](NOTICE.keyboard.md),
 [shared menu license](src/shared/LICENSE),
 and [font notices](assets/fonts/LICENSE.txt). Not a Store submission.
+
+## Keyboard controls
+
+Fn+A/S/D controls mute and volume; Fn+U/I controls brightness. Fn+H opens
+Help and Fn+J takes a screenshot. Typing retains the official Shift/Sym map.
+See [keyboard integration and verification limits](docs/keyboard-audit-20261127.md).
