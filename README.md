@@ -1,5 +1,7 @@
 # Cardputer Zero App Shell
 
+[Documentation map](docs/README.md) · [Project instructions](AGENTS.md) · [Session history](CHANGELOG.md)
+
 A small first app for the **M5Stack Cardputer Zero (Linux)**. Start, Settings
 and About demonstrate the shared home menu, keyboard navigation and theme
 switching, scrollable lists, a sample form, and a detail page with one action.
