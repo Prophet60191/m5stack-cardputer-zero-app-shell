@@ -13,6 +13,9 @@ SPEC.loader.exec_module(watcher)
 
 
 class WatchTests(unittest.TestCase):
+    def test_shared_widget_structure_requires_host_rebuild(self):
+        self.assertNotIn(watcher.ROOT / "src/shared/page_shell.h", watcher.LIVE_FILES)
+
     def exercise(self, operations, exit_code=0, exit_during_build=False, modules=True):
         with tempfile.TemporaryDirectory() as folder:
             build_dir = Path(folder)
@@ -109,6 +112,27 @@ class WatchTests(unittest.TestCase):
                         self.fail("duplicate watch obtained the lock")
             with watcher.preview_lock(path):
                 pass
+
+    def test_launch_isolates_preferences_and_runtime_for_each_build(self):
+        environments = []
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("one", "two"):
+                build = Path(folder) / name
+                build.mkdir()
+                manifest = build / "simulator-Debug.txt"
+                manifest.write_text(str(build / "fake-preview"), encoding="utf-8")
+                with patch.object(watcher.subprocess, "Popen") as popen:
+                    watcher.launch(manifest)
+                env = popen.call_args.kwargs["env"]
+                environments.append(env)
+                for variable, child in (("XDG_CONFIG_HOME", "config"), ("XDG_RUNTIME_DIR", "run")):
+                    directory = build.resolve() / ".preview" / child
+                    self.assertEqual(env[variable], str(directory))
+                    self.assertTrue(directory.is_dir())
+                    if watcher.os.name != "nt":
+                        self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
+            for variable in ("XDG_CONFIG_HOME", "XDG_RUNTIME_DIR"):
+                self.assertNotEqual(environments[0][variable], environments[1][variable])
 
     def test_non_hot_reload_platform_leaves_window_open(self):
         code, messages = self.exercise(["layout"], modules=False)

@@ -44,6 +44,16 @@ desktop build directory and are not app storage. Keep using the existing window
 if the watcher says one is already open. Use the watch command again to restore
 your place; running the built executable directly starts a new preview.
 
+Watch mode also keeps preferences in `<build>/.preview/config` and reserves a
+private runtime directory at `<build>/.preview/run`. Separate build directories
+therefore have separate appearance settings as well as checkpoints. `--fresh`
+resets the checkpoint, not saved appearance. Direct executable launches retain
+the ordinary user-preference path unless you set an isolated `XDG_CONFIG_HOME`.
+
+For a complete project, follow the guide's
+[development and improvement workflow](https://github.com/Prophet60191/m5stack-cardputer-zero-app-guide/blob/main/docs/development-workflow.md),
+including its practices to avoid and justified exceptions.
+
 The FPS, CPU and frame-time overlay is off by default. To enable it, rerun
 the configure command above with `-DSIMULATOR_PERF_OVERLAY=ON`, then start
 watch mode again. Use `-DSIMULATOR_PERF_OVERLAY=OFF` to turn it back off.
@@ -73,11 +83,11 @@ cpack --config build/native/CPackConfig.cmake
 ```
 
 **4. Install on Cardputer Zero.** Copy
-`dist/cp0-app-shell_0.1.1_rev1_arm64.deb` to the handheld. From a terminal
+`dist/cp0-app-shell_0.1.2_rev1_arm64.deb` to the handheld. From a terminal
 there, in the directory holding the file:
 
 ```sh
-sudo apt install ./cp0-app-shell_0.1.1_rev1_arm64.deb
+sudo apt install ./cp0-app-shell_0.1.2_rev1_arm64.deb
 ```
 
 Open **App Shell** from the launcher. To remove the sample:
@@ -94,6 +104,17 @@ Set your own package ID, name and maintainer in `app-identity.cmake` before
 shipping or installing alongside the sample. Reconfigure in a fresh build
 directory. Your package filename then uses your new ID.
 For the explanation and design choices, use the guide rather than this README.
+
+## Local NFC-lessons follow-up
+
+Selected list/form overflow now scrolls horizontally; inactive rows use ellipses.
+Full editor values remain intact. Appearance saves use atomic private replacement
+on the tested POSIX platforms and retain bounded retries. Shared row-state changes
+require closing and reopening a watch preview. See the
+[local verification report](docs/nfc-lessons-20261128.md) for tests and limits.
+These changes are included in installed 0.1.2; the owner passed the scoped
+navigation/appearance check in [the installation record](docs/install-20261128.md).
+The 2026-11-30 source synchronization does not publish a new installer release.
 
 ## Share feedback
 

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "starter_ui.h"
+#include "../src/preview/session_checkpoint.h"
+#include <filesystem>
+#include <fstream>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
@@ -46,6 +50,38 @@ int main() {
     {
         viewmodel::BaseViewModel vm;
         starter::Ui ui(vm);
+        // Exercise the actual preview checkpoint writer, not a parallel implementation.
+        const auto checkpoint_dir = std::filesystem::temp_directory_path() /
+            ("cp0-checkpoint-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        expect(std::filesystem::create_directory(checkpoint_dir), "checkpoint directory");
+        const auto checkpoint_path = (checkpoint_dir / "session.txt").string();
+        const char* previous_env = std::getenv("CP0_PREVIEW_SESSION");
+        const bool had_previous_env = previous_env != nullptr;
+        const std::string previous = previous_env ? previous_env : "";
+#ifdef _WIN32
+        _putenv_s("CP0_PREVIEW_SESSION", checkpoint_path.c_str());
+#else
+        setenv("CP0_PREVIEW_SESSION", checkpoint_path.c_str(), 1);
+#endif
+        {
+            starter::SessionCheckpoint checkpoint(ui);
+            checkpoint.save_if_changed();
+            expect(std::filesystem::is_regular_file(checkpoint_path), "initial checkpoint saved");
+            std::filesystem::remove(checkpoint_path);
+            checkpoint.save_if_changed();
+            expect(!std::filesystem::exists(checkpoint_path), "unchanged checkpoint does not write");
+            press(LV_KEY_RIGHT);
+            checkpoint.save_if_changed();
+            expect(std::filesystem::is_regular_file(checkpoint_path), "changed checkpoint saved");
+            press(LV_KEY_LEFT); // Restore the original Home selection.
+        }
+#ifdef _WIN32
+        _putenv_s("CP0_PREVIEW_SESSION", previous.c_str());
+#else
+        if (had_previous_env) setenv("CP0_PREVIEW_SESSION", previous.c_str(), 1);
+        else unsetenv("CP0_PREVIEW_SESSION");
+#endif
+        std::filesystem::remove_all(checkpoint_dir);
         auto* screen = lv_screen_active();
         auto* root = child(screen, 0);
         const auto editor = [&] { return child(child(root, 1), 0); };

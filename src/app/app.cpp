@@ -65,10 +65,22 @@ void quit_requested_observer(lv_observer_t* observer, lv_subject_t* subject) {
     }
 }
 
-struct DarkModePersistence {
-    std::string config_path;
-    bool last_dark_mode;
+struct PreferenceState {
+    DarkModePersistence persistence;
+    bool reported_failure = false;
 };
+
+void flush_preferences(PreferenceState& state) {
+    if (!state.persistence.pending()) return;
+    std::string error;
+    if (state.persistence.flush(error)) {
+        LOG_INFO("Saved appearance preference");
+        state.reported_failure = false;
+    } else if (!state.reported_failure) {
+        LOG_WARN("Could not save appearance preference: {}; retrying", error);
+        state.reported_failure = true;
+    }
+}
 
 std::string writable_config_path() {
     if (const char* xdg_config_home = std::getenv("XDG_CONFIG_HOME")) {
@@ -87,26 +99,10 @@ std::string writable_config_path() {
 }
 
 void persist_dark_mode_observer(lv_observer_t* observer, lv_subject_t* subject) {
-    auto* persistence = static_cast<DarkModePersistence*>(lv_observer_get_user_data(observer));
-    if (!persistence || persistence->config_path.empty()) {
-        return;
-    }
-    const bool dark_mode = lv_subject_get_int(subject) != 0;
-    if (dark_mode == persistence->last_dark_mode) {
-        return;
-    }
-    persistence->last_dark_mode = dark_mode;
-
-    ApplicationConfig config;
-    config.dark_mode = dark_mode;
-    std::string error;
-    if (save_application_config(persistence->config_path, config, error)) {
-        LOG_INFO("saved config: {} (dark_mode={})",
-                 persistence->config_path,
-                 config.dark_mode ? "yes" : "no");
-    } else {
-        LOG_WARN("failed to save config {}: {}", persistence->config_path, error);
-    }
+    auto* state = static_cast<PreferenceState*>(lv_observer_get_user_data(observer));
+    if (!state) return;
+    state->persistence.request(lv_subject_get_int(subject) != 0);
+    flush_preferences(*state);
 }
 
 #if !USE_DESKTOP
@@ -210,7 +206,8 @@ int Application::run() {
     live_layout.emplace(starter_ui);
 #endif
 
-    DarkModePersistence dark_mode_persistence{user_config_path, view_model.is_dark_mode()};
+    PreferenceState dark_mode_persistence{{user_config_path, view_model.is_dark_mode()}};
+    auto preference_retry_tick = lv_tick_get();
     auto* dark_mode_observer = lv_subject_add_observer(view_model.dark_mode_subject(),
                                                         persist_dark_mode_observer,
                                                         &dark_mode_persistence);
@@ -231,6 +228,10 @@ int Application::run() {
         live_layout->poll();
 #endif
         lv_timer_handler();
+        if (lv_tick_get() - preference_retry_tick >= 1000) {
+            flush_preferences(dark_mode_persistence);
+            preference_retry_tick = lv_tick_get();
+        }
 #if USE_DESKTOP
         const auto tick = lv_tick_get();
         if (tick - checkpoint_tick >= 250) {
@@ -251,6 +252,7 @@ int Application::run() {
 #if USE_DESKTOP
     checkpoint.save_if_changed();
 #endif
+    flush_preferences(dark_mode_persistence);
     if (quit_observer) {
         lv_observer_remove(quit_observer);
     }

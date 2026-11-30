@@ -61,6 +61,14 @@ def launch(manifest, request=None, checkpoint=None, status=None):
                 shutil.copy2(dll, dest / dll.name)
             binary = shutil.copy2(binary, dest / binary.name)
         env = dict(os.environ)
+        # Each configured preview owns its preferences; never use device/user state.
+        local = manifest.parent.resolve() / ".preview"
+        local.mkdir(mode=0o700, exist_ok=True)
+        for variable, name in (("XDG_CONFIG_HOME", "config"), ("XDG_RUNTIME_DIR", "run")):
+            directory = local / name
+            directory.mkdir(mode=0o700, exist_ok=True)
+            directory.chmod(0o700)
+            env[variable] = str(directory)
         if request is not None:
             env["CP0_PREVIEW_LAYOUT"] = str(request)
         if checkpoint is not None:

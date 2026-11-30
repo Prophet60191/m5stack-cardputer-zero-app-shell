@@ -45,9 +45,27 @@ inline void fill(lv_obj_t* obj, uint32_t color, lv_opa_t opacity = LV_OPA_COVER)
     lv_obj_set_style_bg_opa(obj, opacity, 0);
 }
 
+// DOT mode temporarily edits its label buffer. Give parallel draw workers an
+// immutable task-owned snapshot so a later layout query cannot shorten it mid-draw.
+inline void snapshot_label_text(lv_event_t* event) {
+    auto* task = lv_event_get_draw_task(event);
+    auto* descriptor = lv_draw_task_get_label_dsc(task);
+    if (!descriptor || descriptor->text_local || !descriptor->text) return;
+    auto* copy = lv_strdup(descriptor->text);
+    if (!copy) {
+        descriptor->text = "";
+        descriptor->opa = LV_OPA_TRANSP;
+        return;
+    }
+    descriptor->text = copy;
+    descriptor->text_local = true;
+}
+
 inline lv_obj_t* text(lv_obj_t* parent, const char* value, const lv_font_t* font, uint32_t color,
                       int width, int height) {
     auto* label = lv_label_create(parent);
+    lv_obj_add_flag(label, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+    lv_obj_add_event_cb(label, snapshot_label_text, LV_EVENT_DRAW_TASK_ADDED, nullptr);
     lv_obj_set_style_text_font(label, font, 0);
     lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
     lv_obj_set_size(label, width, height);
@@ -150,7 +168,7 @@ public:
             lv_obj_set_height(row.stripe, list.row_height());
             lv_obj_set_pos(row.stripe, 0, 0);
             lv_obj_set_style_radius(row.stripe, 1, 0);
-            row.name = text(row.panel, "", &lv_font_montserrat_14, theme.home.text, explain ? 252 : 148, 18);
+            row.name = text(row.panel, "", &lv_font_montserrat_14, theme.home.text, explain ? 252 : 140, 18);
             lv_obj_set_pos(row.name, explain ? 11 : 8, explain ? 3 : 4);
             row.secondary = text(row.panel, "", explain ? theme.small : &lv_font_montserrat_14,
                                  explain ? theme.home.muted : theme.home.text, explain ? 252 : width - 165,
@@ -210,7 +228,15 @@ public:
     void set_theme(const PageTheme& theme) { theme_ = theme; draw(); }
 
 private:
-    struct Row { lv_obj_t *panel{}, *stripe{}, *name{}, *secondary{}, *chevron{}, *helper{}; };
+    struct TextState {
+        std::string text;
+        lv_label_long_mode_t mode = LV_LABEL_LONG_DOT;
+        bool initialized = false;
+    };
+    struct Row {
+        lv_obj_t *panel{}, *stripe{}, *name{}, *secondary{}, *chevron{}, *helper{};
+        TextState name_state, secondary_state, helper_state;
+    };
     PageTheme theme_{};
     RowStyle style_ = RowStyle::Setting;
     lv_obj_t *window_{}, *track_{}, *thumb_{};
@@ -227,19 +253,34 @@ private:
         return row_height() + (static_cast<int>(visible_rows()) - 1) * row_step();
     }
 
+    static void row_text(lv_obj_t* label, TextState& state, std::string value, bool focused) {
+        // Presentation only: preserve the full source/editor value in items_.
+        for (char& c : value) if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+        const auto mode = focused ? LV_LABEL_LONG_SCROLL : LV_LABEL_LONG_DOT;
+        if (state.initialized && state.mode == mode && state.text == value) return;
+        // Native long-mode changes own animation reset/cleanup. Unchanged
+        // refreshes must not restart the selected text at its beginning.
+        lv_label_set_long_mode(label, mode);
+        lv_label_set_text(label, value.c_str());
+        state.text = std::move(value);
+        state.mode = mode;
+        state.initialized = true;
+    }
+
     void draw() {
         if (!window_) return;
         using namespace page_detail;
         const auto accent = theme_.home.accent;
         int setting_y = 5;
         for (std::size_t i = 0; i < visible_rows(); ++i) {
-            const auto& row = rows_[i];
+            auto& row = rows_[i];
             const auto index = first_ + i;
             if (index >= items_.size()) {
                 lv_obj_add_flag(row.panel, LV_OBJ_FLAG_HIDDEN);
                 continue;
             }
             const auto& item = items_[index];
+            const bool focused = index == selected_;
             lv_obj_remove_flag(row.panel, LV_OBJ_FLAG_HIDDEN);
             if (row.helper) {
                 const bool expanded = item.has_subtext();
@@ -251,18 +292,20 @@ private:
                 if (expanded) {
                     lv_obj_remove_flag(row.helper, LV_OBJ_FLAG_HIDDEN);
                     const bool invalid = !item.error.empty();
-                    lv_label_set_text(row.helper, invalid ? item.error.c_str() : item.helper.c_str());
+                    row_text(row.helper, row.helper_state, invalid ? item.error : item.helper, focused);
                     lv_obj_set_style_text_color(row.helper,
                         lv_color_hex(invalid ? theme_.error_text : theme_.home.muted), 0);
-                } else lv_obj_add_flag(row.helper, LV_OBJ_FLAG_HIDDEN);
+                } else {
+                    row_text(row.helper, row.helper_state, "", false);
+                    lv_obj_add_flag(row.helper, LV_OBJ_FLAG_HIDDEN);
+                }
             }
-            const bool focused = index == selected_;
             lv_obj_set_style_radius(row.panel, theme_.selected_radius, LV_PART_MAIN);
             lv_obj_set_width(row.stripe, theme_.stripe_width);
             fill(row.panel, theme_.selected_fill, focused ? LV_OPA_COVER : LV_OPA_TRANSP);
             lv_obj_set_style_text_color(row.name, lv_color_hex(theme_.home.text), 0);
-            lv_label_set_text(row.name, item.title.c_str());
-            lv_label_set_text(row.secondary, item.secondary.c_str());
+            row_text(row.name, row.name_state, item.title, focused);
+            row_text(row.secondary, row.secondary_state, item.secondary, focused);
             if (explanation()) lv_obj_set_style_text_font(row.secondary, theme_.small, 0);
             lv_obj_set_style_text_color(row.secondary, lv_color_hex(explanation() ? theme_.home.muted : theme_.home.text), 0);
             fill(row.stripe, theme_.selected_accent);
