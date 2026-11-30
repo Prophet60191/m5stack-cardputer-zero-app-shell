@@ -36,3 +36,10 @@ private rollback evidence. The earlier offline limits remain in
 [the NFC-lessons report](docs/nfc-lessons-20261128.md). Later documentation edits
 do not imply a new binary. No CI workflow is configured for this repository;
 retain local validation separately. No public installer release or Store submission is implied.
+
+## Publication privacy
+
+Use the owner's GitHub handle `Prophet60191` and GitHub no-reply address for
+owner attribution and package/commit contact. Do not publish the owner's legal
+name or personal email in source, licenses, documentation, PDFs, archives,
+installer metadata or Git authorship. Preserve other contributors' attribution.
